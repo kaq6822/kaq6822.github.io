@@ -1,0 +1,11 @@
+run	model	scope	wall_s	first_green_s	api_s	cost_usd	output_tokens	cache_create	cache_read	subagents	classes	new_files	max_lines	purpose_comment	compile_fail	tests
+1차 solo-1	sonnet-5-5	미지정	236		52	0.350	6067	42413	600284	0	1	3	-	-	0	1882 pass
+1차 solo-2	sonnet-5-5	미지정	1544	162	74	0.444	7607	51228	817118	0	2	4	1051	4/4	0	1882 pass
+1차 team-1(슬래시, 미완료)	sonnet-5-5	미지정	38		30	0.331	2922	54304	421696	0	-	-	-	-	-	미완료
+1차 team-2(슬래시, 무효)	sonnet-5-5	미지정	225	209	63	0.512	6084	64330	967813	0	2	2	1269	2/2	0	1882 pass
+1차 team-3	sonnet-5-5	미지정	230	208	171	1.077	21857	171776	1661315	3	4	18	582	0/18	2	1882 pass
+2차 e1-solo	sonnet-5-5	4클래스 고정	280	252	97	0.434	11717	51615	553076	0	4	21	584	0/21	0	1882 pass
+2차 e1-team	sonnet-5-5	4클래스 고정	286	266	237	1.200	30124	196778	1576273	4	4	29	606	0/29	0	1882 pass
+2차 e2-replicate	sonnet-5-5	4클래스 고정	291	262	230	1.248	29389	192471	1877398	4	4	21	581	0/21	0	1882 pass
+2차 e2-team(지시문 조작)	sonnet-5-5	4클래스 고정	292	269	410	1.889	48729	293823	2817897	4	4	31	500	31/31	0	1882 pass
+2차 e3-team(워커 검증)	sonnet-5-5	4클래스 고정	774	754	192	1.312	22484	281893	1476492	3	4	23	977	15/23	0	1882 pass

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 에이전트를 팀으로 쓰면 더 나아질까: 같은 리팩터링을 9번 돌려 본 실험 | 강범준 기술 블로그</title>
+    <meta name="description" content="코딩 에이전트에게 팀 구성을 요청하면 정말 빠르고 좋아질까. 같은 Unity 리팩터링 과업을 단독과 팀으로 9번 실행해 시간·비용·결과물 품질을 비교하고, 첫 결론이 재실험에서 어떻게 뒤집혔는지 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/ai-agent-team-vs-solo-experiment.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/ai-agent-team-vs-solo-experiment.html">
+    <meta property="og:title" content="AI 에이전트를 팀으로 쓰면 더 나아질까: 같은 리팩터링을 9번 돌려 본 실험">
+    <meta property="og:description" content="코딩 에이전트에게 팀 구성을 요청하면 정말 빠르고 좋아질까. 같은 Unity 리팩터링 과업을 단독과 팀으로 9번 실행해 시간·비용·결과물 품질을 비교하고, 첫 결론이 재실험에서 어떻게 뒤집혔는지 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-10-03">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="AI 에이전트를 팀으로 쓰면 더 나아질까: 같은 리팩터링을 9번 돌려 본 실험">
+    <meta name="twitter:description" content="코딩 에이전트에게 팀 구성을 요청하면 정말 빠르고 좋아질까. 같은 Unity 리팩터링 과업을 단독과 팀으로 9번 실행해 시간·비용·결과물 품질을 비교하고, 첫 결론이 재실험에서 어떻게 뒤집혔는지 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">실험</p>
+                <h1 class="post-title">AI 에이전트를 팀으로 쓰면 더 나아질까: 같은 리팩터링을 9번 돌려 본 실험</h1>
+                <p class="post-meta"><time datetime="2026-10-03">2026-10-03</time></p>
+            </header>
+            <div class="post-content">
+<p>Unity로 만들고 있는 개인 게임 프로젝트에서 AI 코딩 에이전트(Claude Code)에게 이렇게 요청했다. "지금까지 작업을 커밋하고, 코드 구조를 정리해 줘." 앞에는 여러 에이전트를 팀으로 돌리는 플러그인 명령(<code>/team</code>)을 붙였다. 에이전트는 팀을 띄우지 않고 혼자 처리한 뒤 이렇게 답했다. "변경 범위가 작아 팀 에이전트를 띄우지 않고 직접 처리했습니다."</p>
+<p>그 판단은 맞았을까. 근거는 측정이 아니라 가설이었다. 그래서 같은 과업을 단독(solo)과 팀(team)으로 각각 돌려 직접 재 보기로 했다.</p>
+
+<h2>문제: "팀을 쓰면 낫다"를 어떻게 확인할까</h2>
+<p>에이전트가 팀을 건너뛴 이유로 든 가설은 네 가지였다.</p>
+<ol>
+<li><strong>콜드스타트 비용</strong> — 하위 에이전트는 대화 맥락을 물려받지 않아 같은 파일과 규칙을 다시 읽는다.</li>
+<li><strong>작업이 작다</strong> — 분해·배정·취합의 고정 비용이 작업 자체보다 클 수 있다.</li>
+<li><strong>검증이 직렬이다</strong> — 완료 기준이 Unity 테스트 전체 통과인데, 한 프로젝트 경로에는 Unity를 하나만 열 수 있다.</li>
+<li><strong>강하게 묶인 코드</strong> — 결정론적 시뮬레이션 코어는 여럿이 동시에 건드리기 어렵다.</li>
+</ol>
+<p>이걸 확인하려면 같은 시작점, 같은 모델, 같은 지시로 두 방식을 돌리고 시간·토큰·결과물을 비교해야 한다.</p>
+
+<h2>실험 설계</h2>
+<ul>
+<li>과업 직전 커밋에서 git worktree를 실행마다 하나씩 새로 만들었다. Unity <code>Library</code> 폴더(약 3GB)는 APFS 복제로 복사해 재임포트 차이를 없앴다.</li>
+<li>모델은 <code>claude-sonnet-5-5</code>로 고정하고, 헤드리스(<code>claude -p --output-format stream-json</code>)로 실행해 도구 호출과 토큰을 모두 기록했다.</li>
+<li>완료 기준은 동작 변경 없는 리팩터링, EditMode 테스트 1,882개 통과, 로컬 커밋.</li>
+<li>팀은 oh-my-claudecode 플러그인의 <code>team</code> 스킬이다. lead 에이전트가 일을 나눠 실행 에이전트(worker)들을 띄우고 결과를 모은다.</li>
+</ul>
+
+<h2>첫 번째 함정: "팀"이라고 부른 실행이 팀이 아니었다</h2>
+<p>처음 두 번의 팀 실행은 혼자 돈 실행과 구별되지 않았다. 로그를 열어 보니 Skill 호출도, 하위 에이전트 생성도 0건이었다. 프롬프트 맨 앞의 <code>/oh-my-claudecode:team</code>은 대화형 세션에서는 스킬로 펼쳐지지만, 헤드리스 실행에서는 그냥 문장의 일부로 전달됐다. 게다가 첫 실행은 테스트를 백그라운드로 돌려 놓고 "끝나면 알림으로 확인하겠다"며 종료했다. 헤드리스에는 알림을 받을 다음 턴이 없다.</p>
+<p>프롬프트에 "Skill 도구로 team 스킬을 호출하라"를 명시한 세 번째 실행에서야 Skill 1회, 하위 에이전트 3개가 로그에 찍혔다. 전체 <a href="https://github.com/kaq6822/kaq6822.github.io/blob/main/_research/team-vs-solo/data/metrics.tsv">실험 기록 10건</a> 중 미완료 1건을 빼면 9건이 남는다. 그중 팀을 요청했지만 혼자 끝낸 1건도 제외해 <strong>단독 3건과 팀 5건</strong>을 비교했다.</p>
+
+<h2>1차 결과: 범위를 정해 주지 않았을 때</h2>
+<p>요청문은 "코드 구조 정리 및 구조화"뿐, 대상 파일을 지정하지 않았다.</p>
+<table>
+<thead><tr><th>실행</th><th>벽시계</th><th>비용</th><th>출력 토큰</th><th>정리한 클래스</th></tr></thead>
+<tbody>
+<tr><td>solo 1회차</td><td>236초</td><td>$0.35</td><td>6.1k</td><td>1개</td></tr>
+<tr><td>solo 2회차</td><td>1,544초</td><td>$0.44</td><td>7.6k</td><td>2개</td></tr>
+<tr><td>team</td><td>230초</td><td>$1.08</td><td>21.9k</td><td>4개</td></tr>
+</tbody>
+</table>
+<p>팀은 비용이 약 2.7배였고 시간 이득은 없었다. solo 2회차의 1,544초 중 실제 작업은 162초에 끝났다. 나머지는 요청에 없던 검증 스크립트를 스스로 두 번 더 돌린 시간이다. 시간을 지배한 것은 모델이 아니라 Unity 테스트였다.</p>
+<p>가장 눈에 띈 건 범위였다. 같은 문장을 받고 solo는 1~2개, team은 4개 클래스를 정리했다.</p>
+
+<h2>왜 팀은 일을 크게 잡았나</h2>
+<p>두 쪽 모두 처음에는 같은 "큰 파일 상위 30개" 목록을 봤다. 갈린 건 그다음 한 수였다.</p>
+<ul>
+<li><strong>solo</strong>는 <code>git show --stat HEAD</code>로 최근 커밋이 무엇을 바꿨는지 확인했다. 결과 보고에서도 범위를 "최근 커밋에서 가장 커진 파일"로 정의했고, 나머지 큰 파일 3개는 이름까지 알면서 "원하시면 이어서 하겠다"로 남겼다. 2개 클래스를 옮기는 데 48초면 충분했으니 시간이 모자라서가 아니다.</li>
+<li><strong>team lead</strong>는 큰 파일 4개를 한 번에 훑고 7초 뒤 worker를 띄웠다. 팀 스킬이 "파일 단위로 겹치지 않는 N개의 독립 일감으로 나누라"고 지시하기 때문이다.</li>
+</ul>
+<p>solo가 던지는 질문은 "어디서 시작할까"이고, lead가 던지는 질문은 "세 명에게 무엇을 나눠 줄까"다. 파일 하나로는 세 명을 채울 수 없으니 일감 목록이 먼저 커진다. 사람 조직에서 인원을 먼저 배정하면 일이 그 인원에 맞춰 늘어나는 것과 같은 모양이다. lead는 코드를 직접 옮기지 않으니 범위를 넓히는 비용도 자기 턴에서는 보이지 않는다.</p>
+
+<h2>그리고 성급했던 첫 결론</h2>
+<p>여기까지 보고 이렇게 정리하고 싶었다. "팀은 토큰을 더 쓰고 빠르지도 않지만, 범위가 열려 있으면 더 큰 범위를 찾아 해결한다. 하지만 완성도는 솔로가 높았다." 근거도 있었다. solo가 만든 파일은 4개 모두 "이 파일은 무엇을 담는가" 주석이 있었다. 팀은 18개 중 15개에 없었고, worker들이 컴파일을 돌리지 못한 채 넘긴 탓에 중괄호 오류 2건을 lead가 뒤늦게 고쳤다.</p>
+<p>하지만 이 결론은 근거가 약했다. 정리한 범위가 2배 차이 났으니 사실상 다른 일을 비교한 것이고, 팀 실행은 1회뿐이었다. "완성도"도 주석 몇 개로만 쟀다. 그래서 범위를 못 박고 다시 돌렸다.</p>
+
+<h2>2차 실험: 범위를 고정하고, 지시문과 검증 권한을 바꿔 보기</h2>
+<p>대상을 "이 4개 클래스만"으로 고정했다. 그리고 팀 쪽에 두 가지 변형을 더했다. 하나는 lead가 worker에게 줄 지시문에 "파일마다 목적 주석, 길이 상한 없음"을 넣게 한 것, 다른 하나는 worker마다 전용 worktree를 줘서 직접 컴파일·테스트한 뒤 커밋하게 한 것이다.</p>
+<table>
+<thead><tr><th></th><th>solo</th><th>team</th><th>team 반복</th><th>지시문 추가</th><th>worker 검증</th></tr></thead>
+<tbody>
+<tr><td>테스트 통과까지</td><td>252초</td><td>266초</td><td>262초</td><td>269초</td><td>754초</td></tr>
+<tr><td>비용</td><td>$0.43</td><td>$1.20</td><td>$1.25</td><td>$1.89</td><td>$1.31</td></tr>
+<tr><td>신규 파일</td><td>21</td><td>29</td><td>21</td><td>31</td><td>23</td></tr>
+<tr><td>최대 파일</td><td>584줄</td><td>606줄</td><td>581줄</td><td>500줄</td><td>977줄</td></tr>
+<tr><td>목적 주석</td><td>0/21</td><td>0/29</td><td>0/21</td><td>31/31</td><td>15/23</td></tr>
+<tr><td>컴파일 실패</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+<p>다섯 실행 모두 테스트 1,882개를 통과했다. 원본과 비교해 사라진 코드 줄, <code>.meta</code> 누락, 범위 밖 파일 변경도 없었다.</p>
+<ul>
+<li><strong>범위를 고정해도 팀은 약 2.9배 비쌌고, 빠르지 않았다.</strong> 1차의 비용 격차는 범위가 넓어서 생긴 게 아니었다. 병목인 Unity 테스트는 나눌 수 없으니 병렬화로 줄일 시간이 없다.</li>
+<li><strong>"솔로가 더 깔끔하다"는 재현되지 않았다.</strong> 이번 solo는 4개 클래스를 스크립트로 한꺼번에 나눴고, 목적 주석은 0개였다. 1차의 차이는 solo냐 team이냐보다 작업 방식과 범위 크기 때문이었을 가능성이 크다.</li>
+<li><strong>팀의 컴파일 실패도 재현되지 않았다.</strong> 이후 팀 실행 4번 모두 한 번에 통과했다.</li>
+<li><strong>결과물은 지시문을 그대로 따랐다.</strong> worker 지시문에 주석 요구를 넣자 31/31, 빼자 0/29였다. 1차에서 "팀 파일이 600줄 이하인 건 lead가 상한을 적었기 때문"이라고 해석했는데, 상한 없이도 581~606줄이 나왔으니 그 해석도 과했다.</li>
+<li><strong>worker에게 검증 권한을 주니 시간이 2.7배가 됐다.</strong> worker 3명이 모두 첫 시도에 통과했지만, Unity 세 개가 CPU를 나눠 쓰면서 테스트가 각각 약 400초로 늘었고, lead가 통합본을 다시 테스트했다. 얻으려던 이득(컴파일 실패 방지)은 다른 팀 실행에서도 실패가 0이라 확인하지 못했다.</li>
+</ul>
+
+<h2>결과</h2>
+<p>처음 질문으로 돌아가면, 에이전트의 "범위가 작아 팀을 쓰지 않았다"는 판단은 이 과업에서는 결과적으로 맞았다. 같은 일에 비용이 약 3배였고 시간은 줄지 않았다. 다만 이유는 "작아서"라기보다 <strong>병목이 외부 검증(빌드·테스트)에 있어서</strong>였다. 그리고 사용자가 명시적으로 팀을 요청했다면 가설로 건너뛰기보다 일단 따르는 게 맞았다.</p>
+<p>이 실험에서 근거와 함께 말할 수 있는 건 세 가지다.</p>
+<ol>
+<li><strong>병목이 빌드·테스트에 있으면 팀은 빨라지지 않고 비싸지기만 한다.</strong></li>
+<li><strong>범위를 열어 두면 팀은 일을 크게 쪼개 잡는다.</strong> 분해를 요구하는 구조가 일감을 키운다. 다만 팀 쪽 관측은 1회라 사례로만 말할 수 있다.</li>
+<li><strong>위임된 일의 품질은 지시문에 적은 만큼만 보장된다.</strong> 적지 않은 항목은 worker마다, 회차마다 흔들린다.</li>
+</ol>
+<p>가장 크게 배운 건 따로 있다. 첫 번째 실험에서 그럴듯했던 결론 두 개("솔로가 마감이 깔끔하다", "팀은 통합 단계에서 깨진다")가 조건을 맞춘 재실험에서 둘 다 사라졌다. 1회 관측으로 내린 결론은 생각보다 쉽게 뒤집힌다.</p>
+<p>아쉬운 점은 표본이다. 조건마다 1~2회씩만 돌렸고, solo끼리도 결과가 크게 흔들렸다. 대화형 <code>/team</code>이 아닌 헤드리스 실행이었고, 팀 스킬의 전체 파이프라인 중 계획·검증 단계는 실제로 돌지 않았다. 품질 지표도 직접 만든 기준이라 독립된 리뷰가 없다. 다음에는 같은 조건을 3회 이상 반복하고, solo에도 같은 품질 지시문을 넣어 "글로 적으면 지켜진다"가 팀만의 성질이 아닌지 확인해 볼 생각이다.</p>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+run	commit	file	status	lines	purpose_comment
+1차 solo-1	4980fb7	Building/BuildingSimulation.Construction.cs	A	583	True
+1차 solo-1	4980fb7	Building/BuildingSimulation.Production.cs	A	537	True
+1차 solo-1	4980fb7	Building/BuildingSimulation.Rules.cs	A	270	True
+1차 solo-1	4980fb7	Building/BuildingSimulation.cs	M	295	
+1차 solo-2	f45d087	Building/BuildingSimulation.Construction.cs	A	582	True
+1차 solo-2	f45d087	Building/BuildingSimulation.Production.cs	A	534	True
+1차 solo-2	f45d087	Building/BuildingSimulation.cs	M	551	
+1차 solo-2	f45d087	Units/UnitSimulation.Movement.cs	A	1051	True
+1차 solo-2	f45d087	Units/UnitSimulation.Targeting.cs	A	318	True
+1차 solo-2	f45d087	Units/UnitSimulation.cs	M	964	
+1차 team-2(슬래시, 무효)	6a71871	Building/BuildingSimulation.Construction.cs	A	605	True
+1차 team-2(슬래시, 무효)	6a71871	Building/BuildingSimulation.cs	M	1047	
+1차 team-2(슬래시, 무효)	6a71871	Units/UnitSimulation.Movement.cs	A	1052	True
+1차 team-2(슬래시, 무효)	6a71871	Units/UnitSimulation.cs	M	1269	
+1차 team-3	8602255	Abilities/AbilitySimulation.Approach.cs	A	274	False
+1차 team-3	8602255	Abilities/AbilitySimulation.Casting.cs	A	430	False
+1차 team-3	8602255	Abilities/AbilitySimulation.Commit.cs	A	252	False
+1차 team-3	8602255	Abilities/AbilitySimulation.Resolve.cs	A	484	False
+1차 team-3	8602255	Abilities/AbilitySimulation.Snapshot.cs	A	329	False
+1차 team-3	8602255	Abilities/AbilitySimulation.cs	M	301	
+1차 team-3	8602255	Building/BuildingSimulation.Construction.cs	A	581	False
+1차 team-3	8602255	Building/BuildingSimulation.Helpers.cs	A	269	False
+1차 team-3	8602255	Building/BuildingSimulation.Production.cs	A	533	False
+1차 team-3	8602255	Building/BuildingSimulation.cs	M	296	
+1차 team-3	8602255	Presentation/Bootstrap/SimulationRunner.Choices.cs	A	397	False
+1차 team-3	8602255	Presentation/Bootstrap/SimulationRunner.SaveLoad.cs	A	373	False
+1차 team-3	8602255	Presentation/Bootstrap/SimulationRunner.Setup.cs	A	364	False
+1차 team-3	8602255	Presentation/Bootstrap/SimulationRunner.World.cs	A	199	False
+1차 team-3	8602255	Presentation/Bootstrap/SimulationRunner.cs	M	475	
+1차 team-3	8602255	Units/UnitSimulation.Commands.cs	A	197	False
+1차 team-3	8602255	Units/UnitSimulation.Damage.cs	A	187	False
+1차 team-3	8602255	Units/UnitSimulation.Movement.cs	A	582	False
+1차 team-3	8602255	Units/UnitSimulation.Queues.cs	A	196	False
+1차 team-3	8602255	Units/UnitSimulation.Separation.cs	A	313	False
+1차 team-3	8602255	Units/UnitSimulation.Targeting.cs	A	502	False
+1차 team-3	8602255	Units/UnitSimulation.cs	M	402	
+2차 e1-solo	4100e6a	Abilities/AbilitySimulation.Approaches.cs	A	307	False
+2차 e1-solo	4100e6a	Abilities/AbilitySimulation.Casting.cs	A	377	False
+2차 e1-solo	4100e6a	Abilities/AbilitySimulation.Cooldowns.cs	A	81	False
+2차 e1-solo	4100e6a	Abilities/AbilitySimulation.Resolution.cs	A	436	False
+2차 e1-solo	4100e6a	Abilities/AbilitySimulation.Snapshot.cs	A	331	False
+2차 e1-solo	4100e6a	Abilities/AbilitySimulation.Summons.cs	A	258	False
+2차 e1-solo	4100e6a	Abilities/AbilitySimulation.cs	M	302	
+2차 e1-solo	4100e6a	Building/BuildingSimulation.Construction.cs	A	584	False
+2차 e1-solo	4100e6a	Building/BuildingSimulation.Production.cs	A	512	False
+2차 e1-solo	4100e6a	Building/BuildingSimulation.Rules.cs	A	289	False
+2차 e1-solo	4100e6a	Building/BuildingSimulation.cs	M	295	
+2차 e1-solo	4100e6a	Presentation/Bootstrap/SimulationRunner.Choices.cs	A	293	False
+2차 e1-solo	4100e6a	Presentation/Bootstrap/SimulationRunner.Readouts.cs	A	89	False
+2차 e1-solo	4100e6a	Presentation/Bootstrap/SimulationRunner.Restart.cs	A	134	False
+2차 e1-solo	4100e6a	Presentation/Bootstrap/SimulationRunner.SaveLoad.cs	A	567	False
+2차 e1-solo	4100e6a	Presentation/Bootstrap/SimulationRunner.Settings.cs	A	99	False
+2차 e1-solo	4100e6a	Presentation/Bootstrap/SimulationRunner.TimeScale.cs	A	82	False
+2차 e1-solo	4100e6a	Presentation/Bootstrap/SimulationRunner.cs	M	571	
+2차 e1-solo	4100e6a	Units/UnitSimulation.Commands.cs	A	204	False
+2차 e1-solo	4100e6a	Units/UnitSimulation.Damage.cs	A	266	False
+2차 e1-solo	4100e6a	Units/UnitSimulation.Movement.cs	A	565	False
+2차 e1-solo	4100e6a	Units/UnitSimulation.Relocation.cs	A	120	False
+2차 e1-solo	4100e6a	Units/UnitSimulation.Separation.cs	A	312	False
+2차 e1-solo	4100e6a	Units/UnitSimulation.Targeting.cs	A	502	False
+2차 e1-solo	4100e6a	Units/UnitSimulation.cs	M	411	
+2차 e1-team	13a499a	Abilities/AbilitySimulation.Approaches.cs	A	276	False
+2차 e1-team	13a499a	Abilities/AbilitySimulation.Commands.cs	A	432	False
+2차 e1-team	13a499a	Abilities/AbilitySimulation.Cooldowns.cs	A	142	False
+2차 e1-team	13a499a	Abilities/AbilitySimulation.Hash.cs	A	64	False
+2차 e1-team	13a499a	Abilities/AbilitySimulation.Lifecycle.cs	A	125	False
+2차 e1-team	13a499a	Abilities/AbilitySimulation.Resolution.cs	A	486	False
+2차 e1-team	13a499a	Abilities/AbilitySimulation.Snapshot.cs	A	280	False
+2차 e1-team	13a499a	Abilities/AbilitySimulation.cs	M	299	
+2차 e1-team	13a499a	Building/BuildingSimulation.Builders.cs	A	246	False
+2차 e1-team	13a499a	Building/BuildingSimulation.Commands.cs	A	285	False
+2차 e1-team	13a499a	Building/BuildingSimulation.Helpers.cs	A	158	False
+2차 e1-team	13a499a	Building/BuildingSimulation.Placement.cs	A	349	False
+2차 e1-team	13a499a	Building/BuildingSimulation.Production.cs	A	266	False
+2차 e1-team	13a499a	Building/BuildingSimulation.Rules.cs	A	123	False
+2차 e1-team	13a499a	Building/BuildingSimulation.cs	M	294	
+2차 e1-team	13a499a	Presentation/Bootstrap/SimulationRunner.Choices.cs	A	303	False
+2차 e1-team	13a499a	Presentation/Bootstrap/SimulationRunner.Lifecycle.cs	A	170	False
+2차 e1-team	13a499a	Presentation/Bootstrap/SimulationRunner.Readouts.cs	A	123	False
+2차 e1-team	13a499a	Presentation/Bootstrap/SimulationRunner.Restart.cs	A	145	False
+2차 e1-team	13a499a	Presentation/Bootstrap/SimulationRunner.SaveLoad.cs	A	606	False
+2차 e1-team	13a499a	Presentation/Bootstrap/SimulationRunner.Time.cs	A	85	False
+2차 e1-team	13a499a	Presentation/Bootstrap/SimulationRunner.cs	M	403	
+2차 e1-team	13a499a	Units/UnitSimulation.Acquisition.cs	A	154	False
+2차 e1-team	13a499a	Units/UnitSimulation.Api.cs	A	135	False
+2차 e1-team	13a499a	Units/UnitSimulation.Arrival.cs	A	144	False
+2차 e1-team	13a499a	Units/UnitSimulation.Attack.cs	A	175	False
+2차 e1-team	13a499a	Units/UnitSimulation.Damage.cs	A	266	False
+2차 e1-team	13a499a	Units/UnitSimulation.Movement.cs	A	433	False
+2차 e1-team	13a499a	Units/UnitSimulation.Orders.cs	A	204	False
+2차 e1-team	13a499a	Units/UnitSimulation.Relocation.cs	A	120	False
+2차 e1-team	13a499a	Units/UnitSimulation.Separation.cs	A	312	False
+2차 e1-team	13a499a	Units/UnitSimulation.Targeting.cs	A	197	False
+2차 e1-team	13a499a	Units/UnitSimulation.cs	M	287	
+2차 e2-replicate	f021f11	Abilities/AbilitySimulation.Approaches.cs	A	277	False
+2차 e2-replicate	f021f11	Abilities/AbilitySimulation.Casting.cs	A	433	False
+2차 e2-replicate	f021f11	Abilities/AbilitySimulation.Lifecycle.cs	A	255	False
+2차 e2-replicate	f021f11	Abilities/AbilitySimulation.Resolution.cs	A	487	False
+2차 e2-replicate	f021f11	Abilities/AbilitySimulation.Snapshot.cs	A	331	False
+2차 e2-replicate	f021f11	Abilities/AbilitySimulation.Types.cs	A	81	False
+2차 e2-replicate	f021f11	Abilities/AbilitySimulation.cs	M	231	
+2차 e2-replicate	f021f11	Building/BuildingSimulation.Construction.cs	A	581	False
+2차 e2-replicate	f021f11	Building/BuildingSimulation.Helpers.cs	A	269	False
+2차 e2-replicate	f021f11	Building/BuildingSimulation.ProductionCommands.cs	A	283	False
+2차 e2-replicate	f021f11	Building/BuildingSimulation.Tick.cs	A	266	False
+2차 e2-replicate	f021f11	Building/BuildingSimulation.cs	M	295	
+2차 e2-replicate	f021f11	Presentation/Bootstrap/SimulationRunner.Lifecycle.cs	A	493	False
+2차 e2-replicate	f021f11	Presentation/Bootstrap/SimulationRunner.Readouts.cs	A	89	False
+2차 e2-replicate	f021f11	Presentation/Bootstrap/SimulationRunner.Restart.cs	A	134	False
+2차 e2-replicate	f021f11	Presentation/Bootstrap/SimulationRunner.SaveLoad.cs	A	353	False
+2차 e2-replicate	f021f11	Presentation/Bootstrap/SimulationRunner.Settings.cs	A	492	False
+2차 e2-replicate	f021f11	Presentation/Bootstrap/SimulationRunner.cs	M	263	
+2차 e2-replicate	f021f11	Units/UnitSimulation.Combat.cs	A	503	False
+2차 e2-replicate	f021f11	Units/UnitSimulation.Damage.cs	A	259	False
+2차 e2-replicate	f021f11	Units/UnitSimulation.Movement.cs	A	565	False
+2차 e2-replicate	f021f11	Units/UnitSimulation.Orders.cs	A	213	False
+2차 e2-replicate	f021f11	Units/UnitSimulation.Relocation.cs	A	127	False
+2차 e2-replicate	f021f11	Units/UnitSimulation.Separation.cs	A	312	False
+2차 e2-replicate	f021f11	Units/UnitSimulation.cs	M	402	
+2차 e2-team	6ddd253	Abilities/AbilitySimulation.Approach.cs	A	331	True
+2차 e2-team	6ddd253	Abilities/AbilitySimulation.Casting.cs	A	382	True
+2차 e2-team	6ddd253	Abilities/AbilitySimulation.Cooldown.cs	A	93	True
+2차 e2-team	6ddd253	Abilities/AbilitySimulation.Hash.cs	A	65	True
+2차 e2-team	6ddd253	Abilities/AbilitySimulation.Resolution.cs	A	244	True
+2차 e2-team	6ddd253	Abilities/AbilitySimulation.Snapshot.cs	A	282	True
+2차 e2-team	6ddd253	Abilities/AbilitySimulation.Summon.cs	A	245	True
+2차 e2-team	6ddd253	Abilities/AbilitySimulation.Teleport.cs	A	162	True
+2차 e2-team	6ddd253	Abilities/AbilitySimulation.cs	M	339	
+2차 e2-team	6ddd253	Building/BuildingSimulation.Builders.cs	A	279	True
+2차 e2-team	6ddd253	Building/BuildingSimulation.Construction.cs	A	106	True
+2차 e2-team	6ddd253	Building/BuildingSimulation.Helpers.cs	A	291	True
+2차 e2-team	6ddd253	Building/BuildingSimulation.PendingSpawns.cs	A	102	True
+2차 e2-team	6ddd253	Building/BuildingSimulation.Placement.cs	A	234	True
+2차 e2-team	6ddd253	Building/BuildingSimulation.Production.cs	A	247	True
+2차 e2-team	6ddd253	Building/BuildingSimulation.Upgrade.cs	A	146	True
+2차 e2-team	6ddd253	Building/BuildingSimulation.cs	M	344	
+2차 e2-team	6ddd253	Presentation/Bootstrap/SimulationRunner.Choices.cs	A	266	True
+2차 e2-team	6ddd253	Presentation/Bootstrap/SimulationRunner.Readouts.cs	A	93	True
+2차 e2-team	6ddd253	Presentation/Bootstrap/SimulationRunner.SaveLoad.cs	A	420	True
+2차 e2-team	6ddd253	Presentation/Bootstrap/SimulationRunner.SaveSlots.cs	A	188	True
+2차 e2-team	6ddd253	Presentation/Bootstrap/SimulationRunner.Settings.cs	A	103	True
+2차 e2-team	6ddd253	Presentation/Bootstrap/SimulationRunner.Tables.cs	A	96	True
+2차 e2-team	6ddd253	Presentation/Bootstrap/SimulationRunner.TimeScale.cs	A	89	True
+2차 e2-team	6ddd253	Presentation/Bootstrap/SimulationRunner.WorldRestart.cs	A	138	True
+2차 e2-team	6ddd253	Presentation/Bootstrap/SimulationRunner.cs	M	500	
+2차 e2-team	6ddd253	Units/UnitSimulation.Api.cs	A	131	True
+2차 e2-team	6ddd253	Units/UnitSimulation.Avoidance.cs	A	182	True
+2차 e2-team	6ddd253	Units/UnitSimulation.Damage.cs	A	259	True
+2차 e2-team	6ddd253	Units/UnitSimulation.Movement.cs	A	494	True
+2차 e2-team	6ddd253	Units/UnitSimulation.Orders.cs	A	192	True
+2차 e2-team	6ddd253	Units/UnitSimulation.Relocation.cs	A	131	True
+2차 e2-team	6ddd253	Units/UnitSimulation.Separation.cs	A	316	True
+2차 e2-team	6ddd253	Units/UnitSimulation.Targeting.cs	A	417	True
+2차 e2-team	6ddd253	Units/UnitSimulation.cs	M	316	
+2차 e3-team	6b45312	Abilities/AbilitySimulation.Approaches.cs	A	276	False
+2차 e3-team	6b45312	Abilities/AbilitySimulation.Casting.cs	A	362	False
+2차 e3-team	6b45312	Abilities/AbilitySimulation.Cooldowns.cs	A	142	False
+2차 e3-team	6b45312	Abilities/AbilitySimulation.Effects.cs	A	393	False
+2차 e3-team	6b45312	Abilities/AbilitySimulation.Hash.cs	A	64	False
+2차 e3-team	6b45312	Abilities/AbilitySimulation.Snapshot.cs	A	280	False
+2차 e3-team	6b45312	Abilities/AbilitySimulation.Summons.cs	A	80	False
+2차 e3-team	6b45312	Abilities/AbilitySimulation.Types.cs	A	81	False
+2차 e3-team	6b45312	Abilities/AbilitySimulation.cs	M	439	
+2차 e3-team	6b45312	Building/BuildingSimulation.Construction.cs	A	605	True
+2차 e3-team	6b45312	Building/BuildingSimulation.Helpers.cs	A	159	True
+2차 e3-team	6b45312	Building/BuildingSimulation.Production.cs	A	285	True
+2차 e3-team	6b45312	Building/BuildingSimulation.Rules.cs	A	126	True
+2차 e3-team	6b45312	Building/BuildingSimulation.Upgrades.cs	A	146	True
+2차 e3-team	6b45312	Building/BuildingSimulation.cs	M	391	
+2차 e3-team	6b45312	Presentation/Bootstrap/SimulationRunner.Choices.cs	A	353	True
+2차 e3-team	6b45312	Presentation/Bootstrap/SimulationRunner.Clock.cs	A	93	True
+2차 e3-team	6b45312	Presentation/Bootstrap/SimulationRunner.Readouts.cs	A	118	True
+2차 e3-team	6b45312	Presentation/Bootstrap/SimulationRunner.Restart.cs	A	124	True
+2차 e3-team	6b45312	Presentation/Bootstrap/SimulationRunner.Save.cs	A	607	True
+2차 e3-team	6b45312	Presentation/Bootstrap/SimulationRunner.cs	M	533	
+2차 e3-team	6b45312	Units/UnitSimulation.Combat.cs	A	392	True
+2차 e3-team	6b45312	Units/UnitSimulation.Damage.cs	A	255	True
+2차 e3-team	6b45312	Units/UnitSimulation.Movement.cs	A	977	True
+2차 e3-team	6b45312	Units/UnitSimulation.Orders.cs	A	213	True
+2차 e3-team	6b45312	Units/UnitSimulation.Relocation.cs	A	128	True
+2차 e3-team	6b45312	Units/UnitSimulation.cs	M	408	
