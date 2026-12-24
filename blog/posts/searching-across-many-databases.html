@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>여러 데이터베이스에 흩어진 데이터를 한 화면에서 검색하려면 | 강범준 기술 블로그</title>
+    <meta name="description" content="샤딩된 DB에서 페이지를 넘길 때 생기는 비용을 직접 재 보고, 처음부터 따로 만들어진 DB들을 함께 검색해야 할 때 쓸 수 있는 다섯 가지 방법을 비교한다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/searching-across-many-databases.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/searching-across-many-databases.html">
+    <meta property="og:title" content="여러 데이터베이스에 흩어진 데이터를 한 화면에서 검색하려면">
+    <meta property="og:description" content="샤딩된 DB에서 페이지를 넘길 때 생기는 비용을 직접 재 보고, 처음부터 따로 만들어진 DB들을 함께 검색해야 할 때 쓸 수 있는 다섯 가지 방법을 비교한다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-08-27">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="여러 데이터베이스에 흩어진 데이터를 한 화면에서 검색하려면">
+    <meta name="twitter:description" content="샤딩된 DB에서 페이지를 넘길 때 생기는 비용을 직접 재 보고, 처음부터 따로 만들어진 DB들을 함께 검색해야 할 때 쓸 수 있는 다섯 가지 방법을 비교한다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">데이터베이스</p>
+                <h1 class="post-title">여러 데이터베이스에 흩어진 데이터를 한 화면에서 검색하려면</h1>
+                <p class="post-meta"><time datetime="2026-08-27">2026-08-27</time></p>
+            </header>
+            <div class="post-content">
+<p>"전체 기록을 최신순으로 20개씩 보여 주세요." DB가 하나라면 SQL 한 줄이다. 데이터가 여러 DB에 나뉘어 있으면 이 평범한 요구가 갑자기 어려워진다.</p>
+<p>나뉜 이유에 따라 난도도 다르다. 한 시스템이 커져서 <strong>일부러 나눈 것</strong>(샤딩)과, 처음부터 <strong>따로 만들어진 것</strong>(서비스별, 현장별 DB)은 다른 문제다. 쉬운 쪽부터 보자.</p>
+<h2>샤딩: 규칙이 있는 나눔</h2>
+<p>샤딩은 같은 모양의 데이터를 정해진 기준(샤드 키)으로 여러 DB에 나눠 담는 방법이다. 사용자 ID로 나눴다면 "이 사용자의 주문"은 한 곳만 보면 된다.</p>
+<p>문제는 기준에 없는 조건으로 찾을 때다. "어제 들어온 모든 주문"은 어느 샤드에 있는지 알 수 없으니 전부 물어보고 결과를 합쳐야 한다. 이런 방식을 scatter-gather라고 부른다. 가장 느린 샤드가 전체 응답 시간을 정하고, 샤드를 늘릴수록 한 번의 검색이 건드리는 서버도 늘어난다.</p>
+<p>그래서 샤드 키는 데이터가 고르게 나뉘는지만큼 <strong>가장 자주 하는 질문이 무엇인지</strong>를 보고 정해야 한다.</p>
+<h2>5,000페이지를 열면 벌어지는 일</h2>
+<p>합치기에서 가장 흔한 함정은 페이지 넘기기다. 샤드 8개에서 최신순으로 10만 번째부터 20건을 보여 준다고 하자. 샤드마다 10만 건을 건너뛰면 될까?</p>
+<p>안 된다. 각 샤드는 자기 데이터가 전체에서 몇 번째인지 모른다. 그래서 샤드마다 앞에서부터 100,020건을 가져와 합친 다음, 앞의 10만 건을 버려야 한다.</p>
+<p>얼마나 차이가 나는지 SQLite 8개에 20만 건씩 넣고 재 봤다.</p>
+<table>
+<thead><tr><th>건너뛴 행</th><th>OFFSET: 읽은 행</th><th>OFFSET: 시간</th><th>커서: 읽은 행</th><th>커서: 시간</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>160</td><td>0.3ms</td><td>160</td><td>0.2ms</td></tr>
+<tr><td>1,000</td><td>8,160</td><td>4.5ms</td><td>160</td><td>0.2ms</td></tr>
+<tr><td>10,000</td><td>80,160</td><td>46.5ms</td><td>160</td><td>0.3ms</td></tr>
+<tr><td>100,000</td><td>800,160</td><td>431ms</td><td>160</td><td>0.2ms</td></tr>
+</tbody>
+</table>
+<p>20건을 보여 주려고 80만 건을 읽었다. 네트워크도 없는 한 컴퓨터 안에서 나온 숫자이니 실제로는 더 벌어진다. Elasticsearch가 <code>from + size</code>를 기본 10,000으로 막아 둔 것도 같은 이유다.</p>
+<p>커서 방식은 "몇 번째부터" 대신 <strong>"마지막으로 본 것 다음부터"</strong> 를 묻는다.</p>
+<pre><code>SELECT ts, id FROM events
+WHERE (ts, id) &lt; (:last_ts, :last_id)
+ORDER BY ts DESC, id DESC
+LIMIT 20;</code></pre>
+<p>각 샤드는 20건만 돌려주고, 합치는 쪽은 맨 앞끼리 비교하며 20건을 고른다. 몇 페이지를 가든 읽는 양이 같다. 정렬 기준에 <code>id</code>를 꼭 넣어야 한다. 같은 시각의 기록이 여러 개면 페이지 경계에서 빠지거나 두 번 나온다.</p>
+<figure class="diagram">
+<div class="diagram-label">OFFSET: 앞에서부터 다시 읽기</div>
+<div class="flow">
+<div class="flow-step"><strong>샤드 8개</strong><span>각각 100,020건 읽기</span></div>
+<div class="flow-step is-key"><strong>합치기</strong><span>모두 800,160건</span></div>
+<div class="flow-step"><strong>화면</strong><span>10만 건을 건너뛰고 20건</span></div>
+</div>
+<div class="diagram-label">커서: 마지막으로 본 것 다음부터 읽기</div>
+<div class="flow">
+<div class="flow-step"><strong>샤드 8개</strong><span>각각 20건 읽기</span></div>
+<div class="flow-step is-key"><strong>합치기</strong><span>모두 160건</span></div>
+<div class="flow-step"><strong>화면</strong><span>앞에서부터 20건</span></div>
+</div>
+
+<figcaption>10만 번째부터 20건을 보여 줄 때. 화면에 나오는 결과는 같지만 읽는 양은 5,001배 차이 난다.</figcaption>
+</figure>
+<p>대신 "137페이지로 바로 가기"는 할 수 없다. 실제로 그 기능을 누가 쓰는지 먼저 물어보자. 대개 필요한 것은 페이지 번호가 아니라 날짜 필터다.</p>
+<h2>처음부터 따로 만들어진 DB들</h2>
+<p>더 어려운 쪽이다. 서비스마다 DB가 다르거나, 설치된 현장마다 서버가 따로 있거나, 하나는 PostgreSQL이고 하나는 MySQL인 경우다. 여기에는 샤드 키도, 공통 스키마도, 대신 길을 찾아 주는 라우터도 없다.</p>
+<p>기술을 고르기 전에 부딪히는 문제가 더 많다.</p>
+<ul>
+<li>같은 사람인데 DB마다 ID가 다르다.</li>
+<li>"완료"가 어디서는 <code>DONE</code>이고 어디서는 <code>3</code>이다.</li>
+<li>한 곳의 네트워크가 끊겨 있으면 나머지만 보여 줄지, 오류를 낼지 정해야 한다.</li>
+<li>운영 중인 DB에 검색 부하를 얹어도 되는지 확인해야 한다.</li>
+<li>개인정보라면 밖으로 복사하는 것 자체가 허용되지 않을 수 있다.</li>
+</ul>
+<h2>다섯 가지 방법</h2>
+<table>
+<thead><tr><th>방법</th><th>어울리는 상황</th><th>치르는 값</th></tr></thead>
+<tbody>
+<tr><td>애플리케이션에서 합치기</td><td>결과가 작고 키가 분명함</td><td>코드가 늘고 큰 조인에 약함</td></tr>
+<tr><td>postgres_fdw</td><td>PostgreSQL끼리, 몇 대</td><td>조건이 원격으로 내려가지 않으면 느림</td></tr>
+<tr><td>Trino 같은 연합 쿼리</td><td>서로 다른 DB의 분석·리포트</td><td>화면용 빠른 응답에는 맞지 않음</td></tr>
+<tr><td>변경분을 검색 엔진에 복제</td><td>통합 검색 화면, 본문 검색</td><td>약간 늦은 데이터, 파이프라인 운영</td></tr>
+<tr><td>화면 전용 읽기 모델</td><td>조회 모양이 정해져 있음</td><td>화면이 바뀌면 다시 만들어야 함</td></tr>
+</tbody>
+</table>
+<p><strong>postgres_fdw</strong>는 다른 PostgreSQL의 테이블을 내 테이블처럼 보여 주는 확장이다. 편리하지만 조건이 원격 서버로 내려가는지(pushdown)에 성능이 달려 있다. 사용자 정의 함수를 조건에 쓰면 행을 가져온 뒤 로컬에서 거를 수 있다. <code>EXPLAIN VERBOSE</code>로 실제 원격에 보낸 SQL을 꼭 확인하자.</p>
+<p><strong>복제 방식</strong>은 DB의 변경 기록을 읽어(CDC) 검색 엔진에 넣는다. 검색은 빠르고 원본에도 부담이 적다. 다만 같은 변경이 두 번 올 수 있어서 원본의 기본 키를 문서 ID로 써서 여러 번 넣어도 결과가 같게 만들어야 한다. 복제가 멈추면 PostgreSQL 쪽에 WAL이 쌓여 원본 디스크를 채울 수 있으니 감시도 필요하다.</p>
+<h2>고르는 순서</h2>
+<p>나라면 이렇게 묻겠다.</p>
+<ol>
+<li><strong>정말 합쳐야 하나?</strong> 현장이나 서비스를 먼저 고르게 하면 끝나는 화면일 수 있다.</li>
+<li><strong>얼마나 최신이어야 하나?</strong> 몇 초 늦어도 된다면 복제가 가능해지고 선택지가 넓어진다.</li>
+<li><strong>결과가 얼마나 큰가?</strong> 수백 건이면 애플리케이션에서 합치는 것이 가장 단순하다.</li>
+<li><strong>일부가 실패하면?</strong> 빠진 곳이 있다는 사실을 화면에 표시할 수 있어야 한다.</li>
+</ol>
+<p>4번은 특히 자주 빠진다. 검색 결과가 없는 것과 한 곳에 물어보지 못한 것은 전혀 다른 답인데, 화면에는 똑같이 "0건"으로 나온다.</p>
+<p>아쉬운 점은 다섯 방법을 같은 데이터로 비교하지 못한 것이다. 위 측정은 페이지 넘기기 하나만 본 것이고, 다음에는 postgres_fdw에서 조건이 내려갈 때와 아닐 때를 재 보고 싶다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results">Elasticsearch: 검색 결과 페이지 넘기기</a></li>
+<li><a href="https://www.mongodb.com/docs/manual/core/sharded-cluster-query-router/">MongoDB: mongos의 쿼리 라우팅</a></li>
+<li><a href="https://www.postgresql.org/docs/current/postgres-fdw.html">PostgreSQL: postgres_fdw</a></li>
+<li><a href="https://trino.io/docs/current/optimizer/pushdown.html">Trino: Pushdown</a></li>
+<li><a href="https://microservices.io/patterns/data/api-composition.html">microservices.io: API Composition</a></li>
+<li><a href="https://github.com/kaq6822/kaq6822.github.io/blob/main/_research/blog-notes/scripts/shard_pagination.py">실험 스크립트</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

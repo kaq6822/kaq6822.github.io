@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EC2 메모리가 846MB 남았다는데, 정말 부족한 걸까 | 강범준 기술 블로그</title>
+    <meta name="description" content="free 명령의 숫자를 읽는 법부터 메모리가 넉넉해 보여도 swap을 두는 이유, 설정 방법, 그리고 AWS가 swap을 숨긴다는 오해까지 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/ec2-swap-and-free-memory.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/ec2-swap-and-free-memory.html">
+    <meta property="og:title" content="EC2 메모리가 846MB 남았다는데, 정말 부족한 걸까">
+    <meta property="og:description" content="free 명령의 숫자를 읽는 법부터 메모리가 넉넉해 보여도 swap을 두는 이유, 설정 방법, 그리고 AWS가 swap을 숨긴다는 오해까지 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-07-28">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="EC2 메모리가 846MB 남았다는데, 정말 부족한 걸까">
+    <meta name="twitter:description" content="free 명령의 숫자를 읽는 법부터 메모리가 넉넉해 보여도 swap을 두는 이유, 설정 방법, 그리고 AWS가 swap을 숨긴다는 오해까지 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">운영</p>
+                <h1 class="post-title">EC2 메모리가 846MB 남았다는데, 정말 부족한 걸까</h1>
+                <p class="post-meta"><time datetime="2026-07-28">2026-07-28</time></p>
+            </header>
+            <div class="post-content">
+<p>메모리 15GB짜리 EC2 서버에서 <code>free -h</code>를 쳤더니 여유 메모리가 846MB라고 나왔다.</p>
+<pre><code>        total   used   free   shared  buff/cache  available
+Mem:     15Gi  3.4Gi  846Mi     21Mi        11Gi       11Gi
+Swap:      0B     0B     0B</code></pre>
+<p>증설해야 할까? 이 서버는 메모리가 넉넉하다. 봐야 할 칸이 <code>free</code>가 아니라 <code>available</code>이기 때문이다. 이 글에서는 이 숫자를 읽는 법과, 그럼에도 swap을 추가한 이유를 정리한다.</p>
+<h2>비어 있는 메모리는 노는 메모리다</h2>
+<p>리눅스는 남는 메모리에 디스크에서 읽은 내용을 담아 둔다. 다음에 같은 파일을 읽을 때 디스크까지 가지 않기 위해서다. 위 출력에서 <code>buff/cache</code>의 11GB가 대부분 그런 메모리다. 프로그램이 메모리를 더 달라고 하면 커널은 이 캐시를 비워서 내준다.</p>
+<ul>
+<li><strong>free</strong>: 정말로 아무도 쓰지 않는 메모리. 오래 켜 둔 서버에서는 작은 것이 자연스럽다.</li>
+<li><strong>buff/cache</strong>: 버퍼와 파일 캐시. 상당 부분은 필요하면 돌려받는다.</li>
+<li><strong>available</strong>: swap 없이 새 프로그램이 쓸 수 있는 메모리의 추정치. 캐시 중 회수하기 어려운 몫을 뺀 값이다.</li>
+</ul>
+<figure class="diagram">
+<svg viewBox="0 0 350 150" role="img" aria-label="전체 15Gi 중 used 3.4Gi, free 846Mi, buff/cache 11Gi. available은 11Gi로 추정된다">
+<text x="46.835193696651345" y="24" text-anchor="middle">used 3.4Gi</text>
+<text x="96.66250820748522" y="44" text-anchor="middle" class="d-accent">free 846Mi</text>
+<text x="250.8273145108339" y="24" text-anchor="middle">buff/cache 11Gi</text>
+<rect x="10" y="54" width="73.7" height="34" class="d-dark"/>
+<rect x="83.7" y="54" width="18.0" height="34" class="d-fill"/>
+<rect x="101.7" y="54" width="238.3" height="34" class="d-soft"/>
+<path d="M83.7 98v8H322.0v-8" class="d-line"/>
+<text x="202.84307288246882" y="130" text-anchor="middle" class="d-strong">available 약 11Gi</text>
+</svg>
+<figcaption>파란 칸(free)만 보면 거의 다 쓴 것 같지만, 새 프로그램은 파일 캐시의 상당 부분까지 돌려받아 쓸 수 있다.</figcaption>
+</figure>
+<p>그러니 알림을 걸 때도 <code>free</code>가 아니라 <code>available</code>을 기준으로 삼아야 한다. <code>free</code> 기준 알림은 서버가 건강할수록 울린다.</p>
+<h2>그런데 왜 swap을 추가했나</h2>
+<p>swap은 메모리의 내용을 디스크로 옮겨 둘 수 있는 공간이다. 8GB짜리 swap 파일을 만든 뒤의 상태는 이랬다.</p>
+<pre><code>        total   used   free   shared  buff/cache  available
+Mem:     15Gi  3.3Gi  1.0Gi     21Mi        11Gi       11Gi
+Swap:   8.0Gi     0B  8.0Gi</code></pre>
+<p>사용량이 0이다. 지금 당장은 아무 일도 하지 않는다. 그래도 두는 이유는 두 가지다.</p>
+<p><strong>순간적으로 치솟을 때 시간을 번다.</strong> swap이 없으면 메모리가 바닥났을 때 커널이 프로세스를 골라 강제로 종료한다(OOM killer). 배포 중 빌드나 백업처럼 잠깐 튀는 작업 때문에 DB가 죽는 일은 피하고 싶다.</p>
+<p><strong>안 쓰는 메모리를 치울 곳이 생긴다.</strong> 프로그램이 시작할 때 한 번 쓰고 다시는 보지 않는 메모리가 꽤 있다. swap이 없으면 커널은 이런 메모리를 내보낼 수 없어서 자주 쓰는 파일 캐시를 대신 버려야 한다. 커널 개발자 Chris Down은 swap의 목적을 비상용 메모리보다 이쪽에서 찾는다.</p>
+<p>다만 swap이 OOM을 <strong>막아 주지는 않는다.</strong> 메모리가 계속 새고 있다면 늦출 뿐이고, 디스크를 오가느라 서버 전체가 느려진 채로 오래 버티는 더 나쁜 상황이 될 수도 있다.</p>
+<h2>AWS는 swap을 숨길까</h2>
+<p>사실 메모에는 이렇게 적혀 있었다. "AWS는 결제 유도를 위해 관련 작업을 안내하지 않음." 그럴듯해서 그대로 믿고 있었는데, 확인해 보니 <strong>틀린 말이었다.</strong></p>
+<ul>
+<li>AWS 지식 센터에는 swap 파일과 swap 파티션을 만드는 안내가 각각 있다.</li>
+<li>Lightsail 문서는 메모리가 작은 nano, micro에 swap 추가를 권한다.</li>
+<li>Amazon Linux 2023은 메모리 800MB 미만인 인스턴스에서 압축 메모리를 쓰는 zram swap을 기본으로 켠다.</li>
+</ul>
+<p>EC2 문서가 페이징이 잦으면 메모리가 큰 타입으로 옮기라고 권하는 것은 맞다. 하지만 swap이 메모리보다 훨씬 느리다는 점에서 기술적으로도 타당한 조언이다. 위 서버처럼 기본 상태에 swap이 없는 경우가 있으니, "숨긴다"보다 "기본으로 켜 주지 않으니 직접 확인해야 한다" 정도가 맞겠다.</p>
+<h2>만드는 방법</h2>
+<p>8GB swap 파일을 만드는 예다. 루트 권한이 필요하고, 디스크 여유 공간부터 확인한다.</p>
+<pre><code>sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=progress
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+swapon --show</code></pre>
+<p>재부팅 뒤에도 유지하려면 <code>/etc/fstab</code>에 한 줄을 추가한다.</p>
+<pre><code>/swapfile none swap sw 0 0</code></pre>
+<p><code>fallocate</code>가 더 빠르지만 파일 시스템과 커널 버전에 따라 <code>swapon</code>이 거부할 수 있다. 매뉴얼도 가장 호환성이 높은 방법으로 <code>dd</code>를 든다. <code>chmod 600</code>은 잊지 말자. swap에는 메모리 내용이 그대로 들어가므로 다른 사용자가 읽을 수 있으면 안 된다.</p>
+<h2>swappiness는 퍼센트가 아니다</h2>
+<p><code>vm.swappiness</code>를 "메모리를 몇 퍼센트 쓰면 swap을 시작할지"로 설명하는 글이 많다. 커널 문서의 설명은 다르다. swap으로 내보내는 비용과 파일 캐시를 버리는 비용을 <strong>상대적으로 얼마로 볼지</strong> 정하는 값이다. 범위는 0에서 200, 기본값은 60이다.</p>
+<p>DB처럼 지연 시간에 민감한 서버에서는 10 정도로 낮추는 경우가 많다. 나는 기본값으로 시작해서 실제로 swap을 오가는 양을 보고 정하는 쪽을 권한다.</p>
+<pre><code>vmstat 5</code></pre>
+<p><code>si</code>와 <code>so</code> 칸이 디스크에서 읽어 온 양과 내보낸 양이다. swap <strong>사용량</strong>이 조금 있는 것은 괜찮다. 이 두 칸이 계속 0보다 크다면 메모리가 정말 부족한 것이다.</p>
+<h2>EBS를 쓴다면 비용도 보자</h2>
+<p>EC2의 디스크는 대개 네트워크로 연결된 EBS다. swap이 바쁘게 움직이면 애플리케이션과 디스크 한도를 나눠 쓴다. gp3 볼륨의 기본 한도는 3,000 IOPS와 초당 125MiB이고, 구형 gp2에서는 버스트 크레딧까지 줄어든다. 메모리 부족이 디스크 지연으로 모습을 바꿔 나타나는 셈이다.</p>
+<h2>정리</h2>
+<table>
+<thead><tr><th>보이는 증상</th><th>판단</th></tr></thead>
+<tbody>
+<tr><td class="cell-long"><code>free</code>는 작고 <code>available</code>은 크다</td><td>정상. 할 일 없음</td></tr>
+<tr><td class="cell-long">swap 사용량은 있는데 <code>si</code>·<code>so</code>가 0에 가깝다</td><td>정상. 안 쓰는 메모리를 치운 것</td></tr>
+<tr><td><code>si</code>·<code>so</code>가 계속 높다</td><td>메모리 부족. 사용량을 줄이거나 증설</td></tr>
+<tr><td><code>available</code>이 꾸준히 줄어든다</td><td class="cell-long">누수 의심. swap으로 가릴 문제가 아님</td></tr>
+</tbody>
+</table>
+<p>swap은 안전벨트에 가깝다. 매고 있다고 운전이 빨라지지 않고, 자주 조여든다면 운전을 바꿔야 한다. 아쉬운 점은 이 서버에서 swap이 실제로 도움을 준 장면을 아직 기록하지 못한 것이다. 지금까지 남은 것은 설정 전후의 상태뿐이다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://man7.org/linux/man-pages/man1/free.1.html">free(1) 매뉴얼</a></li>
+<li><a href="https://docs.kernel.org/admin-guide/sysctl/vm.html">커널 문서: vm.swappiness</a></li>
+<li><a href="https://chrisdown.name/2018/01/02/in-defence-of-swap.html">Chris Down: In defence of swap</a></li>
+<li><a href="https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-wordpress-tips-best-practices.html">AWS: Lightsail의 swap 권장 안내</a></li>
+<li><a href="https://docs.aws.amazon.com/linux/al2023/ug/system-requirements.html">AWS: Amazon Linux 2023 시스템 요구 사항</a></li>
+<li><a href="https://man7.org/linux/man-pages/man8/swapon.8.html">swapon(8) 매뉴얼</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

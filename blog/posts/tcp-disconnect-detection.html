@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>랜선을 뽑았는데 서버는 왜 연결됐다고 할까 | 강범준 기술 블로그</title>
+    <meta name="description" content="상대가 사라져도 TCP 연결은 살아 있는 것처럼 보일 수 있다. keepalive, 재전송 타임아웃, 이벤트 루프, 하트비트가 각각 무엇을 알려 주는지, TCP_NODELAY는 언제 필요한지 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/tcp-disconnect-detection.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/tcp-disconnect-detection.html">
+    <meta property="og:title" content="랜선을 뽑았는데 서버는 왜 연결됐다고 할까">
+    <meta property="og:description" content="상대가 사라져도 TCP 연결은 살아 있는 것처럼 보일 수 있다. keepalive, 재전송 타임아웃, 이벤트 루프, 하트비트가 각각 무엇을 알려 주는지, TCP_NODELAY는 언제 필요한지 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-08-06">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="랜선을 뽑았는데 서버는 왜 연결됐다고 할까">
+    <meta name="twitter:description" content="상대가 사라져도 TCP 연결은 살아 있는 것처럼 보일 수 있다. keepalive, 재전송 타임아웃, 이벤트 루프, 하트비트가 각각 무엇을 알려 주는지, TCP_NODELAY는 언제 필요한지 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">네트워크</p>
+                <h1 class="post-title">랜선을 뽑았는데 서버는 왜 연결됐다고 할까</h1>
+                <p class="post-meta"><time datetime="2026-08-06">2026-08-06</time></p>
+            </header>
+            <div class="post-content">
+<p>장비가 TCP로 데이터를 보내는 시스템에서 흔히 만나는 장면이 있다. 장비의 전원을 뽑았는데 서버 화면에는 여전히 "연결됨"이 떠 있다. 로그에도 아무 오류가 없다.</p>
+<p>버그처럼 보이지만 TCP는 정해진 대로 움직이고 있다. TCP에는 "상대가 사라졌다"는 사실을 스스로 알아낼 방법이 거의 없다. 이 글에서는 왜 그런지, 그래서 무엇을 직접 만들어야 하는지 살펴본다. 끝에는 소켓을 다룰 때 자주 함께 나오는 <code>TCP_NODELAY</code> 이야기도 붙였다.</p>
+<h2>끊는 데에도 인사가 필요하다</h2>
+<p>TCP 연결은 양쪽 컴퓨터가 각자 기억하는 상태다. 둘 사이에 실제로 선이 이어져 있는 것이 아니다. 프로그램이 끝나면 강제 종료라도 운영체제가 대신 소켓을 닫으며 FIN이나 RST 패킷을 보내므로 상대도 끝난 것을 안다.</p>
+<p>전원이 나가거나 랜선이 뽑히면 아무도 인사를 보내지 못한다. 서버가 받은 것은 침묵뿐이고, 침묵은 "보낼 데이터가 없는 정상 상태"와 구별되지 않는다. 이렇게 한쪽만 연결을 기억하는 상태를 half-open이라고 부른다.</p>
+<figure class="diagram">
+<div class="diagram-pair">
+<svg viewBox="0 0 300 220" role="img" aria-label="정상 종료. 장비가 FIN을 보내 서버가 연결이 끝난 것을 안다">
+<line x1="60" y1="34" x2="60" y2="210" class="d-life"/><rect x="14.0" y="4" width="92" height="30" rx="4" class="d-box"/><text x="60" y="24" text-anchor="middle" class="d-strong">장비</text><line x1="240" y1="34" x2="240" y2="210" class="d-life"/><rect x="194.0" y="4" width="92" height="30" rx="4" class="d-box"/><text x="240" y="24" text-anchor="middle" class="d-strong">서버</text>
+<line x1="60" y1="72" x2="233" y2="72" class="d-line"/><path d="M240 72l-9 -5v10z" class="d-head"/><text x="150.0" y="64" text-anchor="middle">데이터</text>
+<line x1="60" y1="112" x2="233" y2="112" class="d-line"/><path d="M240 112l-9 -5v10z" class="d-head"/><text x="150.0" y="104" text-anchor="middle">데이터</text>
+<line x1="60" y1="152" x2="233" y2="152" class="d-key"/><path d="M240 152l-9 -5v10z" class="d-head-key"/><text x="150.0" y="144" text-anchor="middle">FIN (끝낸다는 인사)</text>
+<text x="234" y="186" text-anchor="end" class="d-strong">끝난 것을 앎</text>
+</svg>
+<svg viewBox="0 0 300 220" role="img" aria-label="전원 차단. 장비에서 아무 신호도 오지 않아 서버는 연결됐다고 생각한다">
+<line x1="60" y1="34" x2="60" y2="210" class="d-life"/><rect x="14.0" y="4" width="92" height="30" rx="4" class="d-box"/><text x="60" y="24" text-anchor="middle" class="d-strong">장비</text><line x1="240" y1="34" x2="240" y2="210" class="d-life"/><rect x="194.0" y="4" width="92" height="30" rx="4" class="d-box"/><text x="240" y="24" text-anchor="middle" class="d-strong">서버</text>
+<line x1="60" y1="72" x2="233" y2="72" class="d-line"/><path d="M240 72l-9 -5v10z" class="d-head"/><text x="150.0" y="64" text-anchor="middle">데이터</text>
+<rect x="22" y="98" width="76" height="26" rx="4" class="d-fill"/>
+<text x="60" y="116" text-anchor="middle" class="d-inv">전원 꺼짐</text>
+<text x="166" y="152" text-anchor="middle">아무것도 오지 않음</text>
+<text x="234" y="186" text-anchor="end" class="d-accent">아직 연결됐다고 생각</text>
+</svg>
+</div>
+<figcaption>첫 번째는 프로그램이 정상적으로 끝난 경우, 두 번째는 전원이 나간 경우다. 서버가 보는 차이는 인사 하나뿐이다.</figcaption>
+</figure>
+<h2>서버가 알아차리는 두 가지 길</h2>
+<p><strong>길 1. 데이터를 보냈는데 답이 없다.</strong> 서버가 데이터를 보내면 상대의 확인 응답(ACK)을 기다린다. 오지 않으면 간격을 늘려 가며 다시 보낸다. 리눅스 기본값에서는 포기하기까지 최소 약 924초, 그러니까 15분이 넘게 걸린다.</p>
+<p><strong>길 2. keepalive가 확인한다.</strong> 조용한 연결에 작은 패킷을 보내 살아 있는지 묻는 기능이다. 이름만 들으면 문제가 해결될 것 같지만 기본값을 보면 생각이 달라진다.</p>
+<table>
+<thead><tr><th>항목</th><th>리눅스 기본값</th></tr></thead>
+<tbody>
+<tr><td>켜짐 여부</td><td class="cell-long">꺼짐. 소켓마다 <code>SO_KEEPALIVE</code>를 켜야 한다</td></tr>
+<tr><td>첫 확인까지</td><td>7,200초</td></tr>
+<tr><td>확인 간격</td><td>75초</td></tr>
+<tr><td>포기까지 횟수</td><td>9회</td></tr>
+</tbody>
+</table>
+<p>켜기만 하고 값을 그대로 두면 죽은 연결을 알아차리는 데 7,200 + 75 × 9 = <strong>7,875초, 약 2시간 11분</strong>이 걸린다. 모니터링 시스템에서는 없는 것이나 마찬가지다.</p>
+<h2>epoll을 쓰면 알 수 있지 않을까</h2>
+<p>처음에는 나도 이벤트 기반으로 바꾸면 끊김도 이벤트로 올 것이라고 기대했다. 메모에도 "극복 방법: event polling"이라고 적어 두었다. 반만 맞는 말이다.</p>
+<p><code>epoll</code>이나 <code>kqueue</code>는 <strong>커널이 이미 아는 사실</strong>을 빨리 전해 준다. FIN이나 RST가 도착했거나, 타이머가 만료돼 커널이 연결을 포기했다면 이벤트가 온다. 하지만 커널도 모르는 끊김은 알려 줄 수 없다. 전원이 나간 장비에서는 아무 패킷도 오지 않으니 이벤트도 없다.</p>
+<p>이벤트 루프의 진짜 장점은 다른 데 있다. 스레드 하나로 많은 연결을 감시할 수 있어서, 연결마다 "마지막으로 받은 시각"을 확인하는 일이 싸진다. 끊김을 알아내는 것은 결국 시간을 재는 우리 코드다.</p>
+<h2>하트비트: 침묵에 의미를 주기</h2>
+<p>해결책은 약속을 하나 만드는 것이다. "보낼 것이 없어도 N초마다 신호를 보낸다." 그러면 침묵은 더 이상 정상이 아니게 된다.</p>
+<p>Netty라면 <code>IdleStateHandler</code>가 시간을 재 준다. 다만 이 핸들러는 이벤트만 발생시키고 <strong>연결을 닫지는 않는다</strong>. 닫는 코드는 직접 써야 한다.</p>
+<pre><code>pipeline.addLast(new IdleStateHandler(30, 0, 0)); // 30초 동안 수신이 없으면 이벤트
+pipeline.addLast(new ChannelDuplexHandler() {
+    @Override
+    public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
+        if (evt instanceof IdleStateEvent) {
+            ctx.close();
+            return;
+        }
+        super.userEventTriggered(ctx, evt);
+    }
+});</code></pre>
+<p>시간은 얼마로 잡아야 할까? 하트비트 주기의 2~3배에서 시작하면 무난하다. 주기와 똑같이 잡으면 패킷 하나만 늦어도 멀쩡한 연결을 끊는다. 반대로 너무 길면 화면이 오래 거짓말을 한다. "사용자가 몇 초 안에 알아야 하는가"를 먼저 정하고 거꾸로 계산하는 편이 낫다.</p>
+<p>중간 장비도 봐야 한다. AWS의 NAT Gateway는 350초 동안 조용한 연결을 잊어버린다. 이런 장비가 사이에 있다면 하트비트는 감지뿐 아니라 연결을 유지하는 역할까지 한다.</p>
+<p>상대 프로토콜을 바꿀 수 없다면 keepalive 값을 소켓별로 줄이고 <code>TCP_USER_TIMEOUT</code>(리눅스)을 함께 설정한다. 보낸 데이터가 확인되지 않은 채 기다릴 최대 시간을 정하는 옵션이다. 재전송 중에는 keepalive가 동작하지 않아서 이 값이 따로 필요하다.</p>
+<h2>끊김을 알았다면 그다음은</h2>
+<p>감지만큼 자주 빠뜨리는 것이 뒷정리다. 장비가 재부팅해 새로 접속했는데 서버는 아직 옛 연결을 붙들고 있을 수 있다.</p>
+<ul>
+<li>같은 장비의 새 연결이 오면 옛 연결을 닫고 교체한다.</li>
+<li>늦게 도착한 옛 연결의 종료 이벤트가 새 연결의 상태를 지우지 않게 연결마다 번호를 붙여 비교한다.</li>
+<li>재접속은 간격을 늘려 가며 무작위로 흩어지게 한다. 서버가 재시작했을 때 모든 장비가 동시에 몰리는 것을 막기 위해서다.</li>
+</ul>
+<h2>덤: TCP_NODELAY는 언제 필요할까</h2>
+<p>TCP는 작은 패킷을 줄이려고 Nagle 알고리즘을 쓴다. 아직 확인받지 못한 데이터가 있으면 작은 데이터는 잠시 모아 둔다. 받는 쪽도 ACK를 조금 늦춰 보낸다. 각각은 합리적인데 둘이 만나면 서로를 기다린다.</p>
+<p>문제가 생기는 모양은 정해져 있다. <strong>작게 두 번 쓰고 응답을 기다리는 경우</strong>다. 헤더를 쓰고 본문을 따로 쓰면 본문이 헤더의 ACK를 기다리고, 상대는 ACK를 늦춘다. 환경에 따라 40ms에서 200ms가 그냥 사라진다.</p>
+<p>정말 그런지 Mac(M5)의 루프백에서 재 봤다. 조건마다 200번씩 주고받는 측정을 순서를 섞어 가며 150회 반복하고, 회차별 값의 중앙값을 적었다.</p>
+<table>
+<thead><tr><th>TCP_NODELAY</th><th>쓰기 방식</th><th>p50</th><th>p99</th></tr></thead>
+<tbody>
+<tr><td>끔</td><td>2회로 나눔</td><td>0.021ms</td><td>0.028ms</td></tr>
+<tr><td>끔</td><td>1회로 합침</td><td>0.014ms</td><td>0.020ms</td></tr>
+<tr><td>켬</td><td>2회로 나눔</td><td>0.016ms</td><td>0.021ms</td></tr>
+<tr><td>켬</td><td>1회로 합침</td><td>0.014ms</td><td>0.020ms</td></tr>
+</tbody>
+</table>
+<p>한 번에 합쳐 쓰면 켜든 끄든 차이가 없었다. 두 번에 나눠 쓸 때만 켠 쪽이 조금 빨랐고, 그 차이도 약 0.005ms였다. 40ms짜리 지연은 <strong>재현되지 않았다</strong>. 지연 ACK의 동작은 운영체제와 경로에 따라 다르고, 루프백은 실제 네트워크와 조건이 다르다. "로컬에서는 멀쩡했는데 현장에서만 느리다"가 나오기 좋은 종류의 문제라는 뜻이기도 하다.</p>
+<p>기준은 이렇게 잡으면 된다. 응답이 빨라야 하는 작은 메시지를 주고받으면 켠다. 그와 별개로 한 메시지는 한 번에 쓴다. 참고로 Netty 4는 <code>TCP_NODELAY</code>가 기본으로 켜져 있다.</p>
+<h2>정리</h2>
+<ul>
+<li>TCP는 침묵과 죽음을 구별하지 못한다.</li>
+<li>기본값에 맡기면 데이터를 보내는 쪽은 15분 넘게, keepalive만 켠 쪽은 2시간 넘게 걸린다. 받기만 하면서 keepalive도 켜지 않았다면 영영 모를 수 있다.</li>
+<li>이벤트 루프는 커널이 아는 것만 전한다. 시간은 직접 재야 한다.</li>
+<li>감지 시간은 기술이 아니라 사용자가 알아야 하는 시간에서 정한다.</li>
+</ul>
+<p>아쉬운 점은 half-open 상황을 이 글에서 직접 재현하지 않은 것이다. 위의 924초와 7,875초는 문서의 기본값으로 계산한 값이다. 실제 장비와 중간 네트워크가 있는 환경에서 전원을 뽑아 보는 시험은 꼭 따로 해야 한다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://man7.org/linux/man-pages/man7/tcp.7.html">리눅스 tcp(7) 매뉴얼</a></li>
+<li><a href="https://docs.kernel.org/networking/ip-sysctl.html">커널 문서: ip-sysctl의 tcp_retries2</a></li>
+<li><a href="https://blog.cloudflare.com/when-tcp-sockets-refuse-to-die/">Cloudflare: When TCP sockets refuse to die</a></li>
+<li><a href="https://netty.io/4.1/api/io/netty/handler/timeout/IdleStateHandler.html">Netty: IdleStateHandler</a></li>
+<li><a href="https://brooker.co.za/blog/2024/05/09/nagle.html">Marc Brooker: It’s always TCP_NODELAY</a></li>
+<li><a href="https://github.com/kaq6822/kaq6822.github.io/blob/main/_research/blog-notes/scripts/nagle_delayed_ack.py">측정 스크립트</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

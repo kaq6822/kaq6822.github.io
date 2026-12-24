@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>테스트에서는 잘 줄던 데이터가 운영에서는 왜 안 줄까 | 강범준 기술 블로그</title>
+    <meta name="description" content="TimescaleDB 압축률이 시뮬레이션과 실제 환경에서 달랐던 이유를 엔트로피로 설명하고, 상수부터 잡음 섞인 파형까지 압축률이 얼마나 달라지는지 작은 실험으로 확인했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/timescaledb-compression-real-data.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/timescaledb-compression-real-data.html">
+    <meta property="og:title" content="테스트에서는 잘 줄던 데이터가 운영에서는 왜 안 줄까">
+    <meta property="og:description" content="TimescaleDB 압축률이 시뮬레이션과 실제 환경에서 달랐던 이유를 엔트로피로 설명하고, 상수부터 잡음 섞인 파형까지 압축률이 얼마나 달라지는지 작은 실험으로 확인했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-11-22">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="테스트에서는 잘 줄던 데이터가 운영에서는 왜 안 줄까">
+    <meta name="twitter:description" content="TimescaleDB 압축률이 시뮬레이션과 실제 환경에서 달랐던 이유를 엔트로피로 설명하고, 상수부터 잡음 섞인 파형까지 압축률이 얼마나 달라지는지 작은 실험으로 확인했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">데이터베이스</p>
+                <h1 class="post-title">테스트에서는 잘 줄던 데이터가 운영에서는 왜 안 줄까</h1>
+                <p class="post-meta"><time datetime="2026-11-22">2026-11-22</time></p>
+            </header>
+            <div class="post-content">
+<p>시계열 데이터를 PostgreSQL 확장인 TimescaleDB에 쌓으면서 압축을 켰다. 시뮬레이터로 데이터를 넣어 보니 용량이 시원하게 줄었다. 그런데 실제 환경의 디스크 사용량은 테스트 결과와 달랐다.</p>
+<p>확인해 보니 원인은 데이터에 있었다. 시뮬레이터가 만든 데이터는 <strong>너무 규칙적</strong>이었다.</p>
+<h2>압축은 "뻔한 것"을 줄인다</h2>
+<p>압축 프로그램은 데이터를 마법처럼 작게 만들지 않는다. 앞을 보고 뒤를 짐작할 수 있는 부분을 짧게 적을 뿐이다.</p>
+<pre><code>80 80 80 80 80 80 80 80   →  "80이 8번"
+80 81 79 83 80 78 82 80   →  줄일 말이 마땅치 않다</code></pre>
+<p>짐작하기 어려운 정도를 엔트로피라고 한다. 엔트로피가 높으면 어떤 알고리즘도 많이 줄이지 못한다. 시뮬레이터가 같은 파형을 반복해서 보내면 엔트로피가 아주 낮다. 실제 센서 값에는 미세한 떨림과 잡음이 섞이고, 도착 시각도 조금씩 흔들린다.</p>
+<h2>TimescaleDB는 어떻게 줄이나</h2>
+<p>TimescaleDB는 행을 최대 약 1,000개씩 묶은 뒤 컬럼별로 모아 압축한다. 컬럼 타입에 따라 방법이 다르다.</p>
+<ul>
+<li><strong>정수와 시각</strong>: 값 대신 변화량을 적는다. 1초 간격의 시각이라면 "계속 1초씩"이라는 말만 남는다. 2.32부터는 블록마다 여러 방법 중 가장 작은 것을 고르는 방식(AIC)이 기본이 됐다.</li>
+<li><strong>실수(float)</strong>: 바로 앞 값과 비트를 비교해 달라진 부분만 적는다. Gorilla라고 부르는 방식이다.</li>
+<li><strong>문자열</strong>: 자주 나오는 값을 사전에 모으고 번호로 대신한다.</li>
+</ul>
+<p>여기서 눈여겨볼 타입이 하나 있다. <code>numeric</code>은 실수용 방식을 타지 않는다. 센서 값을 습관적으로 <code>numeric</code>에 넣고 있다면 압축률이 낮은 이유가 거기 있을 수 있다.</p>
+<h2>얼마나 달라지는지 만들어 보기</h2>
+<p>TimescaleDB와 같은 계열의 알고리즘을 파이썬으로 단순하게 구현해, 5만 개의 값을 1,000개씩 묶어 압축했다. TimescaleDB의 실제 측정값은 아니고 <strong>경향을 보기 위한 실험</strong>이다.</p>
+<p>정수에 "변화량의 변화량"을 적용한 결과다. 숫자는 원본 대비 몇 분의 1이 됐는지를 뜻한다.</p>
+<table>
+<thead><tr><th>정수 데이터</th><th>압축률</th></tr></thead>
+<tbody>
+<tr><td>항상 같은 값</td><td>250배</td></tr>
+<tr><td>200개마다 한 단계씩 바뀌는 값</td><td>50배</td></tr>
+<tr><td>매끈한 반복 파형</td><td>14.3배</td></tr>
+<tr><td>같은 파형 + 작은 잡음</td><td>4.4배</td></tr>
+</tbody>
+</table>
+<p>파형은 그대로인데 잡음만 조금 섞어도 14.3배가 4.4배로 떨어졌다. 상수 데이터로 용량을 계산했다면 약 57배를 틀리는 셈이다.</p>
+<p>실수는 더 극적이다.</p>
+<table>
+<thead><tr><th>실수 데이터</th><th>Gorilla 방식</th><th>zlib(범용 압축)</th></tr></thead>
+<tbody>
+<tr><td>항상 같은 값</td><td>60.2배</td><td>195.1배</td></tr>
+<tr><td>반복 파형, 소수 둘째 자리</td><td>1.3배</td><td>10.5배</td></tr>
+<tr><td>파형 + 잡음, 소수 둘째 자리</td><td>1.2배</td><td>3.1배</td></tr>
+<tr><td>파형 + 잡음, 반올림 없음</td><td>1.2배</td><td>1.1배</td></tr>
+</tbody>
+</table>
+<p>Gorilla 방식은 바로 앞 값과 <strong>똑같을 때</strong> 강하다. 눈으로 보기에 매끈한 곡선도 실수의 비트로 보면 매번 다르다. 이 방식을 소개한 논문의 데이터에서도 값의 약 51%가 앞의 값과 같았다. 좋은 압축률은 알고리즘만의 공이 아니라 데이터의 성격이기도 했다.</p>
+<p>zlib 열도 재미있다. 반올림 없는 잡음은 두 방법 모두 거의 줄이지 못했다. 같은 데이터를 소수 둘째 자리로 맞추면 3.1배가 된다. <strong>센서가 실제로 보장하지 않는 자릿수까지 저장하면 잡음을 비싸게 보관하는 셈</strong>이다.</p>
+<h2>실제로 줄이고 싶다면</h2>
+<p><strong>값의 타입부터 본다.</strong> 원본 장비가 정수로 보내는 값을 실수로 바꿔 저장하고 있지 않은가? 정수와 배율로 나눠 저장하면 정수용 압축을 쓸 수 있다.</p>
+<p><strong>묶는 기준을 확인한다.</strong> <code>segmentby</code>는 어떤 값끼리 묶을지, <code>orderby</code>는 묶음 안에서 어떤 순서로 놓을지를 정한다. 장비별로 묶고 시간순으로 놓으면 비슷한 값이 이웃한다. 다만 기준을 너무 잘게 나누면 1,000개가 채워지지 않은 묶음이 많아져 손해다.</p>
+<p><strong>자릿수를 정한다.</strong> 측정기의 정밀도가 소수 첫째 자리라면 그 이상을 저장할 이유가 있는지 묻는다. 계측처럼 원본 보존이 필요한 데이터라면 임의로 줄이면 안 되고, 반드시 요구 사항부터 확인해야 한다.</p>
+<h2>용량 계산은 이렇게</h2>
+<p>가장 확실한 방법은 실제 데이터를 며칠 넣고 재는 것이다.</p>
+<pre><code>SELECT pg_size_pretty(before_compression_total_bytes) AS before,
+       pg_size_pretty(after_compression_total_bytes)  AS after,
+       round(before_compression_total_bytes::numeric
+             / NULLIF(after_compression_total_bytes, 0), 1) AS ratio
+FROM hypertable_columnstore_stats('metrics');</code></pre>
+<p>예전 이름인 <code>hypertable_compression_stats</code>는 2.18부터 쓰지 않도록 권고된다. 전체 크기에는 인덱스가 포함되므로 인덱스가 컸던 테이블은 비율이 실제보다 좋아 보일 수 있다.</p>
+<p>아직 압축되지 않은 최근 데이터, WAL, 백업도 디스크를 쓴다. "원본 크기 ÷ 압축률"만으로 계산하면 압축률을 정확히 맞혀도 모자란다.</p>
+<p>실제 데이터를 구할 수 없다면 시뮬레이터에 잡음과 시각 흔들림을 넣고, <strong>가장 낙관적인 값과 비관적인 값을 함께</strong> 적어 두는 편이 낫다. 반대로 완전한 난수를 넣으면 실제보다 훨씬 나쁘게 나온다. 가짜 데이터의 문제는 가짜라는 점보다 실제와 엔트로피가 다르다는 점이다.</p>
+<p>아쉬운 점은 당시 두 환경의 압축률을 숫자로 남겨 두지 않은 것이다. "예상보다 많이 썼다"는 기억만 있고 비교표가 없다. 다음에는 압축을 켜는 날부터 위 쿼리의 결과를 매일 기록해 두려고 한다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://www.tigerdata.com/docs/use-timescale/latest/hypercore/compression-methods">Tiger Data: 압축 방식</a></li>
+<li><a href="https://github.com/timescale/timescaledb/blob/main/tsl/src/compression/README.md">TimescaleDB 소스: 압축 알고리즘 설명</a></li>
+<li><a href="https://www.vldb.org/pvldb/vol8/p1816-teller.pdf">Gorilla 논문(VLDB)</a></li>
+<li><a href="https://www.tigerdata.com/docs/api/latest/hypercore/hypertable_columnstore_stats">hypertable_columnstore_stats 문서</a></li>
+<li><a href="https://github.com/kaq6822/kaq6822.github.io/blob/main/_research/blog-notes/scripts/entropy_compression.py">실험 스크립트</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

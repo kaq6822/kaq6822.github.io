@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CT를 읽고 설명하는 오픈 모델, 어디까지 써도 될까 | 강범준 기술 블로그</title>
+    <meta name="description" content="NVIDIA가 공개한 NV-Reason-CT가 하는 일과 성능 숫자를 읽는 법, 모델마다 다른 라이선스, 그리고 공개 모델이라도 진료에 쓸 수 없는 이유를 개발자의 눈으로 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/nvidia-open-medical-ct-models.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/nvidia-open-medical-ct-models.html">
+    <meta property="og:title" content="CT를 읽고 설명하는 오픈 모델, 어디까지 써도 될까">
+    <meta property="og:description" content="NVIDIA가 공개한 NV-Reason-CT가 하는 일과 성능 숫자를 읽는 법, 모델마다 다른 라이선스, 그리고 공개 모델이라도 진료에 쓸 수 없는 이유를 개발자의 눈으로 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-12-18">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="CT를 읽고 설명하는 오픈 모델, 어디까지 써도 될까">
+    <meta name="twitter:description" content="NVIDIA가 공개한 NV-Reason-CT가 하는 일과 성능 숫자를 읽는 법, 모델마다 다른 라이선스, 그리고 공개 모델이라도 진료에 쓸 수 없는 이유를 개발자의 눈으로 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">의료 AI</p>
+                <h1 class="post-title">CT를 읽고 설명하는 오픈 모델, 어디까지 써도 될까</h1>
+                <p class="post-meta"><time datetime="2026-12-18">2026-12-18</time></p>
+            </header>
+            <div class="post-content">
+<p>CT 사진을 넣으면 AI가 단계별로 살펴보고 소견을 글로 써 준다. NVIDIA가 공개한 NV-Reason-CT 소개 영상의 내용이다. 모델도 내려받을 수 있다.</p>
+<p>개발자로서 두 가지가 궁금했다. 이것은 기존의 의료 영상 AI와 무엇이 다를까? 그리고 "공개됐다"는 말은 <strong>어디까지 써도 된다는 뜻</strong>일까? 먼저 밝히면 나는 의료인이 아니고 이 글은 의학적 조언이 아니다. 모델을 직접 돌려 본 후기도 아니다. 공개된 논문과 문서를 개발자의 눈으로 읽은 정리다.</p>
+<h2>CT는 사진 한 장이 아니다</h2>
+<p>엑스레이는 한 장의 그림이지만 CT는 몸을 얇게 나눠 찍은 수백 장의 묶음이다. 쌓으면 3차원 덩어리가 된다. 한 장씩 따로 보면 이어진 혈관인지 동그란 결절인지 헷갈릴 수 있어서 위아래를 함께 봐야 한다.</p>
+<p>일반적인 이미지 AI에 CT를 넣으려면 몇 장을 골라 넣는 경우가 많다. NV-Reason-CT는 3차원 덩어리째 읽는다. 다만 원본 그대로는 아니다. 흉부나 복부만 잘라 2mm 간격으로 다시 맞춘 뒤, 가로·세로·높이가 192칸인 정육면체를 13,824개의 조각 정보로 바꿔 언어 모델에 넘긴다. 전체 크기는 약 47억 파라미터로, 요즘 언어 모델 기준으로는 작은 편이다.</p>
+<p>기존 의료 영상 AI가 주로 "결절 있음, 확률 87%"나 색칠한 영역을 내놓았다면, 이 모델은 무엇을 보고 어떻게 판단했는지를 글로 쓴다.</p>
+<h2>설명한다고 해서 맞는 것은 아니다</h2>
+<p>글로 된 설명은 믿음직해 보인다. 바로 그 점이 위험하다. 언어 모델은 틀린 결론에도 매끄러운 설명을 붙일 수 있다. 설명은 의사가 <strong>검토할 단서</strong>이지 정답의 증거가 아니다.</p>
+<p>논문에 나온 성능도 천천히 읽어 보자. 흉부 CT 공개 데이터에서 여러 소견을 분류한 결과다.</p>
+<table>
+<thead><tr><th>지표</th><th>값</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td>macro-AUROC</td><td>0.871</td><td class="cell-long">소견이 있는 쪽에 더 높은 점수를 주는 능력. 0.5면 동전 던지기, 1이면 완벽</td></tr>
+<tr><td>macro-F1</td><td>0.614</td><td class="cell-long">놓친 것과 잘못 짚은 것을 함께 반영한 점수. 1이면 완벽</td></tr>
+</tbody>
+</table>
+<p>AUROC만 보면 훌륭해 보이지만 F1은 실제로 "있다, 없다"를 정했을 때 놓침과 헛짚음이 적지 않다는 것을 보여 준다. 판독 시간이 절반으로 줄었다는 내용도 있지만 예비 연구의 평균이라, 병원에 도입하면 절반이 된다고 옮길 수는 없다.</p>
+<p>발표 자료를 볼 때는 최소한 이 세 가지를 확인하면 좋다. 어떤 병원의 데이터인가? 소견별로는 어떤가? 의사가 함께 썼을 때의 결과인가, 모델 혼자의 결과인가?</p>
+<h2>"오픈소스"라는 말을 나눠 보기</h2>
+<p>NVIDIA는 의료 영상 모델을 여러 개 공개했다. 이름이 비슷해 한 묶음처럼 보이지만 사용 조건은 다르다.</p>
+<table>
+<thead><tr><th>모델</th><th>하는 일</th><th>가중치의 상업적 사용</th></tr></thead>
+<tbody>
+<tr><td>NV-Reason-CT</td><td>CT를 읽고 설명</td><td>라이선스상 가능</td></tr>
+<tr><td>NV-Generate-CT</td><td>가짜 CT 생성</td><td>라이선스상 가능</td></tr>
+<tr><td>NV-Segment-CT</td><td>CT에서 장기 등을 구분</td><td>라이선스상 가능</td></tr>
+<tr><td>NV-Segment-CTMR</td><td>CT와 MR에서 장기 등을 구분</td><td>불가</td></tr>
+<tr><td>NV-Reason-CXR-3B</td><td>흉부 엑스레이 설명</td><td>불가</td></tr>
+</tbody>
+</table>
+<p>코드 저장소에 Apache 2.0이라고 적혀 있어도 학습된 가중치에는 다른 라이선스가 붙을 수 있다. "GitHub에서 확인했다"로는 부족하고 <strong>모델 파일이 있는 곳의 라이선스</strong>를 봐야 한다. 2026년 12월에 확인한 내용이니 쓰기 전에 다시 확인하는 것이 안전하다.</p>
+<p>그리고 가장 중요한 구분이 남아 있다. <strong>라이선스가 허락하는 것과 진료에 써도 되는 것은 별개다.</strong> NVIDIA도 모델 설명에 연구용이며 임상용이 아니라는 취지를 적어 두었다. 한국과 미국 모두 진단을 목적으로 의료 영상을 분석하는 소프트웨어를 의료기기 규제 안에서 다룬다. 공개 모델을 가져와 "참고용"이라고 써 붙인다고 규제에서 벗어나는 것이 아니므로, 제품으로 생각한다면 초기에 인허가 담당자와 이야기해야 한다.</p>
+<h2>개발자가 해 볼 수 있는 일</h2>
+<p>진단이 아니어도 쓸모는 있다. 특히 가짜 CT를 만드는 모델이 눈에 띈다. 의료 소프트웨어 개발에서 가장 구하기 어려운 것이 자유롭게 쓸 수 있는 시험 데이터이기 때문이다.</p>
+<ul>
+<li>뷰어와 전송 기능을 시험할 합성 데이터 만들기</li>
+<li>큰 영상을 저장하고 불러오는 성능 시험</li>
+<li>연구용 데이터의 영역 표시 초안을 만들고 전문가가 고치기</li>
+</ul>
+<p>장비는 생각보다 많이 필요하다. NV-Generate-CT 문서에 따르면 작은 크기는 그래픽 메모리 약 15GB로 되지만, 512×512×512 크기는 설정에 따라 약 23~45GB를 쓴다. NV-Reason-CT의 최소 사양은 문서에서 찾지 못했다.</p>
+<p>실제 환자의 CT로 시험하고 싶다면 멈춰야 한다. 파일 안에는 이름과 생년월일이 들어 있을 수 있고, 머리 CT는 얼굴 모양까지 복원될 수 있다. 이름만 지운다고 익명이 되지 않는다. 외부 서비스에 올리는 것은 더 말할 것도 없다. 공개된 연구용 데이터로 시작하자.</p>
+<h2>시스템을 만드는 쪽에서 본 숙제</h2>
+<p>병원 시스템에 이런 모델을 붙인다고 상상해 보면 모델 바깥의 질문이 훨씬 많다.</p>
+<ol>
+<li>결과에 <strong>어느 버전의 모델</strong>이 만든 것인지 남는가?</li>
+<li>AI의 소견과 의사의 판독이 화면에서 분명히 구별되는가?</li>
+<li>모델이 멈추거나 늦으면 진료가 그대로 진행되는가?</li>
+<li>의사가 고친 내용은 어떻게 기록되는가?</li>
+<li>인터넷이 없는 병원에서 어떻게 설치하고 업데이트하는가?</li>
+</ol>
+<p>모델이 공개되면서 "읽는 능력"을 실험하는 문턱은 크게 낮아졌다. 안전하게 쓰기 위한 이 다섯 가지는 여전히 우리 같은 개발자가 풀어야 한다.</p>
+<p>아쉬운 점은 직접 돌려 보지 못했다는 것이다. 기회가 된다면 합성 CT를 하나 만들어 뷰어에 띄우는 데까지 해 보고, 걸린 시간과 메모리를 기록해 보고 싶다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://www.youtube.com/watch?v=S7c3TqoyEKA">NVIDIA Developer: NV-Reason-CT 소개 영상</a></li>
+<li><a href="https://arxiv.org/abs/2609.27511">NV-Reason-CT 논문</a></li>
+<li><a href="https://huggingface.co/nvidia/NV-Reason-CT">NV-Reason-CT 모델 카드</a></li>
+<li><a href="https://github.com/NVIDIA-Medtech/NV-Generate-CTMR">NV-Generate-CTMR 저장소</a></li>
+<li><a href="https://github.com/Project-MONAI/MONAI">MONAI</a></li>
+<li><a href="https://www.fda.gov/regulatory-information/search-fda-guidance-documents/clinical-decision-support-software">FDA: 임상의사결정지원 소프트웨어 지침</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>코드는 한 줄도 안 바꿨는데 LazyInitializationException이 났다 | 강범준 기술 블로그</title>
+    <meta name="description" content="서버를 합치면서 HTTP 호출을 메서드 호출로 바꾸자 멀쩡하던 지연 로딩이 터졌다. OSIV가 해 주는 일과 해 주지 않는 일, 그리고 재발을 막은 방법을 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/osiv-is-not-a-transaction.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/osiv-is-not-a-transaction.html">
+    <meta property="og:title" content="코드는 한 줄도 안 바꿨는데 LazyInitializationException이 났다">
+    <meta property="og:description" content="서버를 합치면서 HTTP 호출을 메서드 호출로 바꾸자 멀쩡하던 지연 로딩이 터졌다. OSIV가 해 주는 일과 해 주지 않는 일, 그리고 재발을 막은 방법을 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-09-05">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="코드는 한 줄도 안 바꿨는데 LazyInitializationException이 났다">
+    <meta name="twitter:description" content="서버를 합치면서 HTTP 호출을 메서드 호출로 바꾸자 멀쩡하던 지연 로딩이 터졌다. OSIV가 해 주는 일과 해 주지 않는 일, 그리고 재발을 막은 방법을 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">디버깅</p>
+                <h1 class="post-title">코드는 한 줄도 안 바꿨는데 LazyInitializationException이 났다</h1>
+                <p class="post-meta"><time datetime="2026-09-05">2026-09-05</time></p>
+            </header>
+            <div class="post-content">
+<p>서비스 두 개를 하나로 합치는 작업을 하고 있었다. A가 B를 HTTP로 부르던 것을 같은 프로세스 안의 메서드 호출로 바꿨다. B의 코드는 한 줄도 건드리지 않았다. 그런데 B에서 이런 예외가 났다.</p>
+<pre><code>org.hibernate.LazyInitializationException: could not initialize proxy - no Session</code></pre>
+<p>같은 코드, 같은 데이터인데 부르는 방법만 바뀌었다. 원인은 그동안 B를 조용히 지켜 주던 Spring의 기본 설정, OSIV(Open Session In View)였다. 이 코드에는 원래 결함이 있었고, OSIV가 우연히 가려 주고 있었다.</p>
+<h2>지연 로딩에는 열린 세션이 필요하다</h2>
+<p>JPA에서 연관을 <code>LAZY</code>로 두면 처음에는 진짜 객체 대신 프록시가 들어온다. 값을 실제로 꺼내는 순간 DB에 물어본다.</p>
+<pre><code>Setting setting = settingRepository.findById(id).orElseThrow();
+setting.getDevice().getId();    // 프록시가 이미 알고 있다. 조회 없음
+setting.getDevice().getName();  // 여기서 DB에 물어본다</code></pre>
+<p>물어보려면 세션(JPA 용어로 EntityManager)이 열려 있어야 한다. <code>@Transactional</code>이 없는 메서드라면 <code>findById</code>가 끝나는 순간 세션도 닫힌다. 그러면 둘째 줄은 괜찮고 셋째 줄에서 터져야 맞다.</p>
+<p><code>getId()</code>는 되고 <code>getName()</code>만 실패하니 이름 필드에 문제가 있는 것처럼 보인다. 이 때문에 원인을 엉뚱한 곳에서 찾기 쉽다.</p>
+<h2>OSIV가 해 주는 일은 하나다</h2>
+<p>Spring Boot 웹 애플리케이션은 OSIV가 기본으로 켜져 있다. HTTP 요청이 들어오면 EntityManager를 하나 열어 현재 스레드에 묶고, 요청이 끝날 때 닫는다. 그래서 트랜잭션 밖에서도 지연 로딩이 동작한다.</p>
+<p>OSIV가 요청 전체를 트랜잭션으로 묶어 준다고 오해하기 쉽다. 그렇지 않다.</p>
+<table>
+<thead><tr><th></th><th>OSIV가 하는가</th></tr></thead>
+<tbody>
+<tr><td class="cell-long">EntityManager를 요청 동안 열어 둠</td><td>예</td></tr>
+<tr><td>트랜잭션 밖에서 지연 로딩 허용</td><td>예</td></tr>
+<tr><td>요청 전체를 하나의 트랜잭션으로 묶음</td><td><strong>아니요</strong></td></tr>
+<tr><td>중간에 실패하면 앞의 저장을 되돌림</td><td><strong>아니요</strong></td></tr>
+</tbody>
+</table>
+<p>서비스 하나가 저장을 마친 뒤 다음 서비스가 실패하면 앞의 저장은 이미 커밋됐다. 되돌리려면 둘을 감싸는 <code>@Transactional</code>이 따로 있어야 한다.</p>
+<h2>왜 합치자마자 터졌나</h2>
+<p>OSIV는 Spring MVC의 인터셉터로 동작하고, EntityManager를 스레드에 묶어 둔다. <strong>HTTP 요청을 처리하는 스레드에서만</strong> 효과가 있다는 뜻이다.</p>
+<ul>
+<li><strong>합치기 전</strong>: A가 HTTP로 B를 호출했다. B의 코드는 요청 스레드에서 실행됐고 OSIV의 보호를 받았다.</li>
+<li><strong>합친 뒤</strong>: 같은 코드가 메시지를 처리하는 스레드에서 실행됐다. HTTP 요청이 없으니 OSIV도 없다.</li>
+</ul>
+<figure class="diagram">
+<div class="diagram-pair">
+<svg viewBox="0 0 300 160" role="img" aria-label="합치기 전: HTTP 요청 스레드. 세션이 열려 있어 성공">
+<text x="10" y="20" text-anchor="start" class="d-strong">합치기 전: HTTP 요청 스레드</text>
+<text x="10" y="50" text-anchor="start">실행</text>
+<rect x="58" y="36" width="232" height="20" rx="4" class="d-box"/>
+<text x="10" y="86" text-anchor="start">세션</text>
+<rect x="58" y="72" width="232" height="20" rx="4" class="d-fill"/>
+<line x1="110" y1="30" x2="110" y2="112" class="d-life"/>
+<text x="110" y="128" text-anchor="middle">findById()</text>
+<line x1="228" y1="30" x2="228" y2="112" class="d-life"/>
+<text x="228" y="128" text-anchor="middle">getName()</text>
+<text x="292" y="152" text-anchor="end" class="d-strong">세션이 열려 있어 성공</text>
+</svg>
+<svg viewBox="0 0 300 160" role="img" aria-label="합친 뒤: 메시지 처리 스레드. 세션이 닫혀 예외 발생">
+<text x="10" y="20" text-anchor="start" class="d-strong">합친 뒤: 메시지 처리 스레드</text>
+<text x="10" y="50" text-anchor="start">실행</text>
+<rect x="58" y="36" width="232" height="20" rx="4" class="d-box"/>
+<text x="10" y="86" text-anchor="start">세션</text>
+<rect x="58" y="72" width="66" height="20" rx="4" class="d-fill"/>
+<line x1="110" y1="30" x2="110" y2="112" class="d-life"/>
+<text x="110" y="128" text-anchor="middle">findById()</text>
+<line x1="228" y1="30" x2="228" y2="112" class="d-life"/>
+<text x="228" y="128" text-anchor="middle">getName()</text>
+<text x="292" y="152" text-anchor="end" class="d-accent">세션이 닫혀 예외 발생</text>
+</svg>
+</div>
+<figcaption>파란 막대는 세션이 열려 있는 시간이다. 같은 <code>getName()</code>이라도 막대 밖에서 부르면 실패한다.</figcaption>
+</figure>
+<p>통합 때만 생기는 일은 아니다. 컨트롤러에서 부르던 서비스를 <code>@Async</code>, 스케줄러, 메시지 리스너로 옮길 때도 똑같이 터진다. 테스트에서 잡기도 어렵다. 가짜 객체를 쓰는 단위 테스트에는 닫힐 세션이 없기 때문이다.</p>
+<h2>고치는 방법과 피할 방법</h2>
+<p>문제가 난 메서드에 트랜잭션 경계를 주면 된다. 읽기만 한다면 <code>readOnly</code>를 붙인다.</p>
+<pre><code>@Transactional(readOnly = true)
+public SettingView load(Long id) {
+    Setting setting = settingRepository.findWithDeviceById(id).orElseThrow();
+    return new SettingView(setting.getId(), setting.getDevice().getName());
+}</code></pre>
+<p>경계만큼 중요한 것이 <strong>엔티티 대신 필요한 값만 담은 객체를 돌려주는 것</strong>이다. 엔티티를 그대로 반환하면 트랜잭션이 끝난 뒤 누군가 지연 연관을 건드릴 수 있고, 문제가 호출한 쪽으로 옮겨 갈 뿐이다. 꼭 쓸 연관이라면 fetch join이나 <code>@EntityGraph</code>로 함께 읽는다.</p>
+<p>반대로 두 가지는 피하는 편이 좋다.</p>
+<ul>
+<li><strong>전부 EAGER로 바꾸기.</strong> 당장은 조용해지지만 필요 없는 조회가 곳곳에 생긴다.</li>
+<li><strong><code>hibernate.enable_lazy_load_no_trans</code> 켜기.</strong> 접근할 때마다 임시 세션을 연다. Hibernate 문서도 권하지 않는다.</li>
+</ul>
+<h2>같은 함정을 규칙으로 막기</h2>
+<p>실제로 터진 곳은 하나였다. 그런데 살펴보니 트랜잭션 경계가 없는 곳이 두 군데 더 있었다. 한 곳은 엔티티에 연관이 없어서, 다른 한 곳은 저장 한 번이 전부라서 무사했다. 앞의 것은 지연 연관이 하나만 추가돼도 바로 재발한다.</p>
+<p>이런 문제를 "앞으로 조심하자"로 끝내면 반드시 돌아온다. 그래서 다른 모듈에서 부르는 서비스 메서드에 규칙 두 개를 정하고, 구조를 검사하는 도구인 ArchUnit으로 빌드 때 확인하게 했다.</p>
+<ol>
+<li><code>@Transactional</code>이 있어야 한다.</li>
+<li>엔티티를 반환하지 않는다.</li>
+</ol>
+<p>버그 하나를 고친 것보다 이 규칙이 더 오래 도움이 될 것이다.</p>
+<h2>그럼 OSIV는 꺼야 할까</h2>
+<p>꺼 두면 트랜잭션 경계가 없는 코드가 개발 중에 바로 드러난다. 또 하나의 이유는 DB 커넥션이다. Spring과 Hibernate의 기본 조합에서는 요청 중 처음 DB를 쓸 때 커넥션을 잡고, OSIV가 켜져 있으면 요청이 끝날 때까지 쥐고 있을 수 있다. 조회를 마친 뒤 외부 API를 3초 기다린다면 그동안 커넥션도 묶인다. HikariCP의 기본 풀 크기는 10개다.</p>
+<pre><code>spring:
+  jpa:
+    open-in-view: false</code></pre>
+<p>새 프로젝트라면 처음부터 끄고 시작하기를 권한다. 운영 중인 서비스는 다르다. 끄는 순간 그동안 가려져 있던 곳이 한꺼번에 터질 수 있다. 트랜잭션 경계를 먼저 정리하고, 화면별로 통합 테스트를 돌린 뒤 끄는 순서가 안전하다.</p>
+<p>Spring Boot는 이 값을 직접 정하지 않으면 시작할 때 경고를 남긴다. 매번 보이는 그 노란 줄이 이 글의 내용을 미리 알려 주고 있었던 셈이다.</p>
+<p>아쉬운 점은 커넥션 점유 시간을 우리 서비스에서 직접 재지 않은 것이다. 위 설명은 프레임워크 소스에서 확인한 동작이고, 실제 영향은 요청 안에서 외부 호출이 얼마나 긴지에 달려 있다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://github.com/spring-projects/spring-boot/issues/7107">Spring Boot: open-in-view 기본값과 경고에 관한 논의</a></li>
+<li><a href="https://github.com/spring-projects/spring-framework/blob/v6.2.15/spring-orm/src/main/java/org/springframework/orm/jpa/support/OpenEntityManagerInViewInterceptor.java">Spring 소스: OpenEntityManagerInViewInterceptor</a></li>
+<li><a href="https://docs.spring.io/spring-data/jpa/reference/jpa/transactions.html">Spring Data JPA: 트랜잭션</a></li>
+<li><a href="https://www.archunit.org/userguide/html/000_Index.html">ArchUnit 사용자 가이드</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

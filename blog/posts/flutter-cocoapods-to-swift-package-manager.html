@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flutter 앱에서 CocoaPods를 걷어내며 겪은 일 | 강범준 기술 블로그</title>
+    <meta name="description" content="Flutter 3.44에서 Swift Package Manager가 기본이 됐다. 앱 세 개를 옮기며 만난 빌드 실패, 플러그인 버전 문제, 데이터베이스 교체까지 이어진 과정을 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/flutter-cocoapods-to-swift-package-manager.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/flutter-cocoapods-to-swift-package-manager.html">
+    <meta property="og:title" content="Flutter 앱에서 CocoaPods를 걷어내며 겪은 일">
+    <meta property="og:description" content="Flutter 3.44에서 Swift Package Manager가 기본이 됐다. 앱 세 개를 옮기며 만난 빌드 실패, 플러그인 버전 문제, 데이터베이스 교체까지 이어진 과정을 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-12-03">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Flutter 앱에서 CocoaPods를 걷어내며 겪은 일">
+    <meta name="twitter:description" content="Flutter 3.44에서 Swift Package Manager가 기본이 됐다. 앱 세 개를 옮기며 만난 빌드 실패, 플러그인 버전 문제, 데이터베이스 교체까지 이어진 과정을 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">마이그레이션</p>
+                <h1 class="post-title">Flutter 앱에서 CocoaPods를 걷어내며 겪은 일</h1>
+                <p class="post-meta"><time datetime="2026-12-03">2026-12-03</time></p>
+            </header>
+            <div class="post-content">
+<p>어느 날 iOS 빌드가 무조건 실패하기 시작했다. 코드는 건드리지 않았는데 이런 메시지가 나왔다.</p>
+<pre><code>ios/Pods/FirebaseCrashlytics/run: No such file or directory
+Command PhaseScriptExecution failed with a nonzero exit code</code></pre>
+<p>원인은 Flutter 업그레이드였다. Flutter 3.44부터 iOS 의존성 관리의 기본값이 CocoaPods에서 Swift Package Manager(SPM)로 바뀌었다. Firebase는 이미 SPM으로 설치되고 있었는데, 내 빌드 스크립트는 여전히 <code>Pods</code> 폴더에서 Firebase를 찾고 있었다.</p>
+<p>이 글은 개인 앱 세 개를 SPM으로 옮긴 기록이다. 하나는 빌드 한 번으로 끝났고, 하나는 빌드 스크립트를 고쳐야 했고, 하나는 로컬 데이터베이스를 통째로 바꿨다.</p>
+<h2>왜 옮겨야 했나</h2>
+<p>빌드 실패를 고치는 것만으로 끝낼 수 없었던 이유는 두 가지다.</p>
+<ul>
+<li><strong>Flutter의 기본값이 바뀌었다.</strong> 3.41까지는 SPM이 꺼져 있었고 3.44.0부터 켜졌다. 끄는 옵션은 있지만, 공식 문서는 앞으로 끌 수 없게 된다고 예고한다.</li>
+<li><strong>CocoaPods의 중앙 저장소(trunk)가 읽기 전용이 됐다.</strong> 예고일은 2026년 12월 2일이었고 전환은 이미 끝났다. 기존 빌드가 당장 깨지지는 않는다. 다만 trunk에 새 버전이 올라오지 않는다.</li>
+</ul>
+<p>그러니 지금은 CocoaPods가 사라진 것이 아니라 새 버전이 끊긴 상태다. 급하지는 않지만 미룰수록 불리하다.</p>
+<h2>전환 자체는 빌드 한 번이면 된다</h2>
+<p>Flutter 3.44 이상에서 <code>flutter run</code>이나 <code>flutter build ios</code>를 실행하면 CLI가 Xcode 프로젝트를 알아서 고친다. 바뀌는 파일은 <code>project.pbxproj</code>와 <code>Runner.xcscheme</code>이다. 도구가 프로젝트 파일을 수정하므로 실행 전에 커밋해 두는 편이 좋다.</p>
+<p>클디라는 앱이 이 경우였다. 빌드 한 번 돌리고, 바뀐 파일을 확인해 커밋했다. 그런데 <code>Podfile.lock</code>을 열어 보니 pod 두 개가 남아 있었다. 로컬 DB인 Isar와 위치 플러그인이다.</p>
+<p>SPM을 지원하지 않는 플러그인이 섞여 있으면 Flutter는 <strong>둘을 함께</strong> 쓴다. 지원하는 것은 SPM으로, 나머지는 CocoaPods로 설치하고 경고를 남긴다. 덕분에 빌드는 되지만 CocoaPods를 지울 수는 없다. 이 경고도 나중에는 오류로 바뀔 예정이다.</p>
+<h2>함정 1: Pods 경로를 박아 둔 스크립트</h2>
+<p>처음에 본 빌드 실패는 컬러워크라는 앱에서 났다. Firebase Crashlytics는 크래시를 해석하기 위한 dSYM 파일을 빌드 때마다 업로드해야 한다. 예전에 이 작업을 <code>Podfile</code>의 <code>post_install</code>에 넣어 두었는데, 스크립트 경로가 <code>Pods</code> 폴더로 고정돼 있었다.</p>
+<p>SPM으로 받은 패키지는 다른 곳에 있다. 게다가 빌드 방법에 따라 위치도 달라진다. 그래서 순서대로 찾아보게 바꿨다.</p>
+<ol>
+<li><code>flutter build</code>로 빌드할 때: <code>build/ios/SourcePackages</code></li>
+<li>Xcode에서 직접 빌드할 때: DerivedData 안의 <code>SourcePackages</code></li>
+<li>아직 CocoaPods를 쓰는 경우: <code>Pods</code></li>
+</ol>
+<p>어디에도 없으면 경고만 남기고 빌드는 계속하게 했다. dSYM 업로드가 빠지는 것은 곤란하지만, 그 때문에 개발 빌드까지 막히는 것은 더 곤란하다.</p>
+<p>하나 더 있었다. 기존 스크립트는 "이미 등록된 빌드 단계가 있으면 건너뛴다"는 구조였다. 한번 잘못된 경로가 기록되면 <code>pod install</code>을 몇 번 돌려도 고쳐지지 않는다. 존재 여부만 볼 것이 아니라 내용도 갱신해야 했다.</p>
+<h2>함정 2: "이 플러그인은 SPM을 지원하지 않습니다"</h2>
+<p>컬러워크에는 pod이 딱 하나 남아 있었다. <code>flutter_local_notifications</code>다. 당시 커밋 메시지에 나는 "SPM을 지원하지 않는 플러그인"이라고 적었고, 플러그인 쪽에서 대응하기를 기다리기로 했다.</p>
+<p>나중에 확인해 보니 틀린 판단이었다. 이 플러그인은 <strong>19.0.0부터 SPM을 지원하고 있었다.</strong> 내가 쓰던 버전은 17.2.4였다. 경고 문구만 읽으면 플러그인 문제처럼 보이지만, 정확히는 "지금 설치된 버전이 지원하지 않는다"는 뜻이었다.</p>
+<p>22.x로 올리자 마지막 pod이 사라졌다. 이 경고를 만나면 이슈 트래커보다 먼저 pub.dev의 변경 이력에서 "Swift Package Manager"를 검색해 보길 권한다.</p>
+<h2>함정 3: 정말로 지원하지 않을 때</h2>
+<p>옷장이모라는 앱은 상황이 달랐다. 로컬 DB로 쓰던 Isar 3의 플러그인에는 SPM용 <code>Package.swift</code>가 아예 없었고, 원본 프로젝트의 활동도 멈춰 있었다. 선택지는 세 가지였다.</p>
+<table>
+<thead><tr><th>선택지</th><th>장점</th><th>버린 이유</th></tr></thead>
+<tbody>
+<tr><td>SPM을 끈다</td><td>당장 경고가 사라진다</td><td>끄는 옵션 자체가 없어질 예정</td></tr>
+<tr><td>커뮤니티 포크를 쓴다</td><td>코드 변경이 적다</td><td class="cell-long">검토한 시점의 배포본에도 <code>Package.swift</code>가 없었다</td></tr>
+<tr><td class="cell-long">SPM을 지원하는 Isar Plus로 옮긴다</td><td>근본적으로 해결된다</td><td>채택. 대신 데이터 이전이 필요하다</td></tr>
+</tbody>
+</table>
+<p>아직 출시 전이었지만, 쌓아 둔 개발·테스트 데이터도 사용자 데이터처럼 지키기로 했다. 새 엔진으로 옛 파일을 바로 열 수 있다는 보장이 없어서, 앱에 두 엔진을 함께 넣고 첫 실행 때 한 번 복사하는 방식을 택했다. 옛 플러그인은 로컬 패키지로 가져와 <code>Package.swift</code>를 직접 붙였다.</p>
+<ul>
+<li>옛 데이터는 읽기만 하고 지우지 않는다.</li>
+<li>새 저장소에 모든 레코드와 "이전 완료" 표식을 <strong>한 트랜잭션</strong>으로 쓴다. 중간에 앱이 꺼지면 표식도 남지 않으니 다음 실행에서 처음부터 다시 하면 된다.</li>
+<li>표식이 있으면 옛 엔진을 열지 않는다.</li>
+</ul>
+<p>의존성 관리 도구를 바꾸려다 데이터 마이그레이션까지 하게 된 셈이다. 플러그인 하나의 유지보수 상태가 이렇게 멀리까지 영향을 준다.</p>
+<figure class="diagram">
+<div class="decision">
+<div class="decision-row"><div class="decision-q">최신 버전이 SPM을 지원하는가?</div><div class="decision-a"><strong>예</strong> 버전을 올린다. 컬러워크가 이 경우였다.</div></div>
+<div class="decision-row"><div class="decision-q">SPM을 지원하는 대체 플러그인이 있는가?</div><div class="decision-a"><strong>예</strong> 옮길 비용을 따져 보고 교체한다. 옷장이모가 이 경우였다.</div></div>
+<div class="decision-row"><div class="decision-q">둘 다 아니라면</div><div class="decision-a">당분간 CocoaPods를 함께 쓰며 지원을 기다린다.</div></div>
+</div>
+<figcaption>"SPM을 지원하지 않는다"는 경고를 만났을 때 위에서부터 차례로 확인한다.</figcaption>
+</figure>
+<h2>Package.resolved는 꼭 커밋하자</h2>
+<p><code>pubspec.lock</code>은 Dart 패키지만 고정한다. Firebase 플러그인이 네이티브 SDK를 "11.15.0 이상 12.0.0 미만"처럼 범위로 요구하면, 실제로 받은 버전은 <code>Package.resolved</code>에만 남는다. 이 파일이 없으면 같은 커밋을 빌드해도 네이티브 SDK 버전이 달라질 수 있다. CocoaPods를 함께 쓰는 동안에는 <code>Podfile.lock</code>도 같은 이유로 커밋한다.</p>
+<h2>옮길 때 보는 순서</h2>
+<ol>
+<li>현재 상태를 커밋하고 Flutter 3.44 이상에서 iOS 빌드를 한 번 돌린다.</li>
+<li>경고에 나온 미지원 플러그인마다 <strong>최신 버전이 SPM을 지원하는지</strong> 먼저 확인한다.</li>
+<li><code>Podfile</code>에 직접 넣은 코드가 있으면 무엇을 하는지 적고 옮길 곳을 정한다.</li>
+<li>pod이 하나도 남지 않았을 때만 <code>pod deintegrate</code>를 실행하고 <code>Podfile</code>과 xcconfig의 Pods 참조를 지운다.</li>
+<li><code>Package.resolved</code>를 커밋한다.</li>
+<li>시뮬레이터뿐 아니라 릴리스 빌드도 확인한다. 내 dSYM 스크립트처럼 릴리스에서 중요한 단계가 따로 있다.</li>
+</ol>
+<h2>결과와 아쉬운 점</h2>
+<p>옷장이모와 컬러워크에는 이제 플러그인 pod이 하나도 없다. 클디에는 아직 두 개가 남아 있다. 최근 작업한 다른 앱에서는 음성 합성 플러그인 때문에 CocoaPods를 새로 붙이기까지 했다. 전환은 끝난 일이 아니라 플러그인 하나씩 줄여 가는 일에 가깝다.</p>
+<p>아쉬운 점은 빌드 시간을 재지 않은 것이다. 전후를 같은 조건에서 비교한 기록이 없어 빨라졌는지 느려졌는지 여기에 숫자로 적을 수 없다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers">Flutter 문서: 앱 개발자를 위한 Swift Package Manager</a></li>
+<li><a href="https://blog.cocoapods.org/CocoaPods-Specs-Repo/">CocoaPods 블로그: trunk 읽기 전용 전환</a></li>
+<li><a href="https://github.com/MaikuB/flutter_local_notifications/blob/master/flutter_local_notifications/CHANGELOG.md">flutter_local_notifications 변경 이력</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

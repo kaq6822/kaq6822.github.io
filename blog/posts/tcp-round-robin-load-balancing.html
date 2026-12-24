@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TCP 소켓도 라운드로빈으로 나눌 수 있을까 | 강범준 기술 블로그</title>
+    <meta name="description" content="TCP 연결은 라운드로빈으로 나눌 수 있지만 메시지는 그렇지 않다. 작은 프록시를 만들어 쏠림과 복귀 문제를 재현하고, 게임 서버와 메신저가 택한 방법을 살펴본다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/tcp-round-robin-load-balancing.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/tcp-round-robin-load-balancing.html">
+    <meta property="og:title" content="TCP 소켓도 라운드로빈으로 나눌 수 있을까">
+    <meta property="og:description" content="TCP 연결은 라운드로빈으로 나눌 수 있지만 메시지는 그렇지 않다. 작은 프록시를 만들어 쏠림과 복귀 문제를 재현하고, 게임 서버와 메신저가 택한 방법을 살펴본다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-08-18">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="TCP 소켓도 라운드로빈으로 나눌 수 있을까">
+    <meta name="twitter:description" content="TCP 연결은 라운드로빈으로 나눌 수 있지만 메시지는 그렇지 않다. 작은 프록시를 만들어 쏠림과 복귀 문제를 재현하고, 게임 서버와 메신저가 택한 방법을 살펴본다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">네트워크</p>
+                <h1 class="post-title">TCP 소켓도 라운드로빈으로 나눌 수 있을까</h1>
+                <p class="post-meta"><time datetime="2026-08-18">2026-08-18</time></p>
+            </header>
+            <div class="post-content">
+<p>HTTP 서버를 여러 대 두면 로드밸런서가 요청을 돌아가며 나눠 준다. 그렇다면 연결을 한 번 맺고 계속 쓰는 TCP 소켓은 어떻게 나눌까? 메모에 이렇게 적어 두었다.</p>
+<blockquote><p>일반적인 TCP 연결의 성질로는 불가능해 보이는데, 게임 같은 대용량 실시간 서비스는 어떻게 하지?</p></blockquote>
+<p>찾아보니 질문이 조금 잘못돼 있었다. TCP도 라운드로빈이 된다. 다만 나뉘는 단위가 <strong>메시지가 아니라 연결</strong>이다. 이 차이 하나에서 나머지 문제가 전부 나온다.</p>
+<h2>왜 메시지 단위로는 못 나눌까</h2>
+<p>TCP는 순서가 있는 바이트의 흐름이다. 양쪽은 "몇 번째 바이트까지 주고받았는지"를 기억한다. 중간에 다른 서버가 끼어들면 그 서버는 앞의 내용을 모르니 대화를 이어받을 수 없다.</p>
+<p>그래서 TCP 수준(L4)의 로드밸런서는 연결이 처음 맺어질 때 서버를 하나 고르고, 끝날 때까지 바꾸지 않는다. 메시지 단위로 나누려면 메시지의 경계를 알아야 하고, 그러려면 프로토콜을 해석해야 한다. HTTP 로드밸런서가 요청을 나눌 수 있는 것은 HTTP를 읽을 줄 알기 때문이다.</p>
+<h2>직접 만들어 확인해 보기</h2>
+<p>Node.js로 연결 단위 라운드로빈 프록시를 만들었다. 서버 3대, 클라이언트 30개다. 클라이언트 중 무작위로 고른 3개는 나머지보다 메시지를 100배 많이 보낸다.</p>
+<table>
+<thead><tr><th>단계</th><th>서버 0</th><th>서버 1</th><th>서버 2</th></tr></thead>
+<tbody>
+<tr><td>연결 30개 분배</td><td>10</td><td>10</td><td>10</td></tr>
+<tr><td>받은 메시지 수</td><td>5,450</td><td>10,400</td><td>500</td></tr>
+<tr><td>서버 0 중단 후 연결</td><td>0</td><td>15</td><td>15</td></tr>
+<tr><td>서버 0 복귀 1초 후 연결</td><td>0</td><td>15</td><td>15</td></tr>
+</tbody>
+</table>
+<p>연결은 정확히 10개씩 나뉘었다. 그런데 메시지는 서버 1이 서버 2의 <strong>20배</strong> 넘게 받았다. 많이 보내는 클라이언트 둘이 한 서버에 걸렸기 때문이다. 운이 나빴던 것도 아니다. 서버마다 10개씩 나뉜 연결 30개 중 3개를 무작위로 고를 때 서로 다른 서버에 있을 확률은 약 25%다. 대부분은 어딘가에 겹친다.</p>
+<figure class="diagram">
+<div class="diagram-pair">
+<svg viewBox="0 0 300 142" role="img" aria-label="연결 수: 서버 0 10개, 서버 1 10개, 서버 2 10개">
+<text x="4" y="18" text-anchor="start" class="d-strong">연결 수</text>
+<text x="4" y="50" text-anchor="start">서버 0</text>
+<rect x="62" y="34" width="150.0" height="22" rx="4" class="d-fill"/>
+<text x="220.0" y="50" text-anchor="start" class="d-strong">10개</text>
+<text x="4" y="84" text-anchor="start">서버 1</text>
+<rect x="62" y="68" width="150.0" height="22" rx="4" class="d-fill"/>
+<text x="220.0" y="84" text-anchor="start" class="d-strong">10개</text>
+<text x="4" y="118" text-anchor="start">서버 2</text>
+<rect x="62" y="102" width="150.0" height="22" rx="4" class="d-fill"/>
+<text x="220.0" y="118" text-anchor="start" class="d-strong">10개</text>
+</svg>
+<svg viewBox="0 0 300 142" role="img" aria-label="받은 메시지 수: 서버 0 5,450, 서버 1 10,400, 서버 2 500">
+<text x="4" y="18" text-anchor="start" class="d-strong">받은 메시지 수</text>
+<text x="4" y="50" text-anchor="start">서버 0</text>
+<rect x="62" y="34" width="78.6" height="22" rx="4" class="d-fill"/>
+<text x="148.6" y="50" text-anchor="start" class="d-strong">5,450</text>
+<text x="4" y="84" text-anchor="start">서버 1</text>
+<rect x="62" y="68" width="150.0" height="22" rx="4" class="d-fill"/>
+<text x="220.0" y="84" text-anchor="start" class="d-strong">10,400</text>
+<text x="4" y="118" text-anchor="start">서버 2</text>
+<rect x="62" y="102" width="7.2" height="22" rx="4" class="d-fill"/>
+<text x="77.2" y="118" text-anchor="start" class="d-strong">500</text>
+</svg>
+</div>
+<figcaption>연결은 똑같이 나뉘었지만 실제로 받은 일의 양은 크게 다르다.</figcaption>
+</figure>
+<p>더 까다로운 것은 마지막 줄이다. 서버 0이 돌아왔는데 연결이 하나도 오지 않는다. 기존 연결은 멀쩡하니 다시 맺을 이유가 없다. 부하가 높아 서버를 늘렸는데 새 서버만 한가한 상황이 이렇게 만들어진다.</p>
+<h2>쏠림을 줄이는 방법</h2>
+<p><strong>연결 수가 적은 서버로 보내기.</strong> 라운드로빈은 순서만 보지만 least connections 방식은 현재 연결 수를 본다. HAProxy 문서도 긴 세션에는 <code>leastconn</code>을 권한다. 서버가 복귀하면 새 연결이 그쪽으로 먼저 간다. 다만 이미 맺어진 연결은 여전히 옮기지 않는다.</p>
+<p><strong>연결에 수명을 두기.</strong> 서버가 일정 시간이 지난 연결을 정중하게 닫고, 클라이언트가 다시 접속하면서 새로 배치되게 한다. gRPC의 <code>MAX_CONNECTION_AGE</code>가 이 방식이다. 모든 연결이 한꺼번에 끊기지 않도록 수명에 ±10%의 무작위 값을 섞는다. 직접 구현할 때도 이 부분은 빼먹지 않는 것이 좋다.</p>
+<p><strong>메시지를 뒤에서 다시 나누기.</strong> 연결을 받는 서버는 얇게 두고, 무거운 처리는 큐나 내부 호출로 다른 서버에 넘긴다. 연결은 쏠려도 일은 고르게 나뉜다. 순서가 중요한 메시지는 같은 키끼리 같은 일꾼에게 가도록 해야 한다.</p>
+<h2>게임과 메신저는 어떻게 할까</h2>
+<p>여기서 관점이 바뀐다. 실시간 서비스는 "연결을 고르게 나누기"보다 <strong>"같이 있어야 하는 사람을 같은 서버에 모으기"</strong> 가 먼저다. 한 판을 함께하는 열 명이 다른 서버에 흩어지면 서버끼리 매 순간 상태를 맞춰야 한다.</p>
+<p><strong>게임: 로드밸런서 대신 매치메이커가 정한다.</strong> 매치메이커가 플레이어를 묶고, 비어 있는 게임 서버를 하나 골라 주소와 포트를 알려 준다. 클라이언트는 그 주소로 직접 접속한다. 쿠버네티스용 게임 서버 도구인 Agones와 Amazon GameLift가 이런 흐름을 따른다. 부하 분산이 "연결 시점의 무작위 배치"에서 "접속 전의 계획된 배치"로 옮겨 간 것이다.</p>
+<p>빠른 게임은 TCP를 쓰지 않는 경우도 많다. TCP는 패킷 하나를 잃으면 뒤의 데이터까지 기다리게 한다. 0.1초 전 위치를 다시 받는 것보다 지금 위치를 받는 것이 나은 게임에서는 UDP가 어울린다. 라이엇게임즈도 리그 오브 레전드와 발로란트에는 UDP를, 진행이 느린 카드 게임에는 TCP를 쓴다고 설명한다.</p>
+<p><strong>메신저: 식별자로 자리를 계산한다.</strong> Discord의 봇 연결은 서버(길드) ID로 담당 샤드를 계산한다.</p>
+<pre><code>shard_id = (guild_id &gt;&gt; 22) % num_shards</code></pre>
+<p>누구나 같은 계산으로 같은 답을 얻으니 어디로 가야 할지 물어볼 필요가 없다. 다만 단순 나머지 연산은 서버 수가 바뀌면 거의 모든 배치가 바뀐다. 서버가 자주 늘고 준다면 옮겨지는 양을 줄이는 consistent hashing을 쓴다.</p>
+<h2>고를 때 던지는 질문</h2>
+<table>
+<thead><tr><th>상황</th><th>먼저 볼 방법</th></tr></thead>
+<tbody>
+<tr><td>연결마다 부하가 비슷하다</td><td>라운드로빈</td></tr>
+<tr><td>연결이 길고 수가 자주 변한다</td><td class="cell-long">least connections + 연결 수명</td></tr>
+<tr><td>연결마다 부하가 크게 다르다</td><td>받는 일과 처리하는 일을 분리</td></tr>
+<tr><td>함께 있어야 하는 묶음이 있다</td><td>접속 전에 배치하거나 키로 계산</td></tr>
+</tbody>
+</table>
+<p>어떤 방법을 쓰든 전제가 하나 있다. <strong>클라이언트가 언제든 끊기고 다시 붙을 수 있어야 한다.</strong> 재접속과 상태 복구가 준비돼 있으면 연결 수명 제한도, 무중단 배포도, 서버 증설도 쉬워진다. 준비돼 있지 않으면 어떤 로드밸런서도 도와주지 못한다.</p>
+<p>아쉬운 점은 실험이 한 컴퓨터 안에서 연결 30개로 돌린 작은 모형이라는 것이다. 쏠림의 원리를 보기에는 충분하지만 실제 로드밸런서의 성능을 말해 주지는 않는다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html">AWS: Network Load Balancer 소개</a></li>
+<li><a href="https://github.com/grpc/proposal/blob/master/A9-server-side-conn-mgt.md">gRPC: 서버 쪽 연결 관리 제안(A9)</a></li>
+<li><a href="https://agones.dev/site/docs/integration-patterns/allocation-from-fleet/">Agones: Fleet에서 게임 서버 할당받기</a></li>
+<li><a href="https://www.riotgames.com/en/news/leveling-networking-multi-game-future">Riot Games: Leveling up networking for a multi-game future</a></li>
+<li><a href="https://docs.discord.com/developers/events/gateway">Discord: Gateway 문서</a></li>
+<li><a href="https://github.com/kaq6822/kaq6822.github.io/blob/main/_research/blog-notes/scripts/tcp_round_robin.js">실험 스크립트</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

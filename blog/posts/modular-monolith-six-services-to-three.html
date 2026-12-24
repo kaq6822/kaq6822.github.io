@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>서비스 여섯 개를 세 개로: 모놀리스로 돌아간 이야기 | 강범준 기술 블로그</title>
+    <meta name="description" content="PC 한 대에 모두 설치하는 실시간 시스템에서 백엔드 세 개와 메시지 브로커를 JVM 하나로 합쳤다. 합친 이유와 순서, 조용히 달라진 동작들, 같은 장비에서 잰 전후 수치를 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/modular-monolith-six-services-to-three.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/modular-monolith-six-services-to-three.html">
+    <meta property="og:title" content="서비스 여섯 개를 세 개로: 모놀리스로 돌아간 이야기">
+    <meta property="og:description" content="PC 한 대에 모두 설치하는 실시간 시스템에서 백엔드 세 개와 메시지 브로커를 JVM 하나로 합쳤다. 합친 이유와 순서, 조용히 달라진 동작들, 같은 장비에서 잰 전후 수치를 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-09-19">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="서비스 여섯 개를 세 개로: 모놀리스로 돌아간 이야기">
+    <meta name="twitter:description" content="PC 한 대에 모두 설치하는 실시간 시스템에서 백엔드 세 개와 메시지 브로커를 JVM 하나로 합쳤다. 합친 이유와 순서, 조용히 달라진 동작들, 같은 장비에서 잰 전후 수치를 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">아키텍처 결정</p>
+                <h1 class="post-title">서비스 여섯 개를 세 개로: 모놀리스로 돌아간 이야기</h1>
+                <p class="post-meta"><time datetime="2026-09-19">2026-09-19</time></p>
+            </header>
+            <div class="post-content">
+<p>서버실이 아니라 현장의 PC 한 대에 모두 설치하는 실시간 시스템을 다룬 적이 있다. 설치하면 Windows 서비스가 여섯 개 올라왔다. 장비 신호를 받는 서버, 처리하는 서버, 관리 API 서버, 메시지 브로커, 데이터베이스, 웹 서버다. 그중 네 개가 JVM이었고 설치에 필요한 최소 메모리는 16GB였다.</p>
+<p>교과서대로 잘 나눈 구조였다. 문제는 나눠서 얻는 이점을 쓸 일이 없는 곳에 설치된다는 점이었다. 그래서 백엔드 세 개와 브로커를 JVM 하나로 합쳤다.</p>
+<figure class="diagram">
+<div class="diagram-label">이전: Windows 서비스 6개</div>
+<div class="diagram-boxes">
+<div class="flow-step"><strong>장비 신호 수신</strong><span>JVM</span></div>
+<div class="flow-step"><strong>신호 처리</strong><span>JVM</span></div>
+<div class="flow-step"><strong>관리 API</strong><span>JVM</span></div>
+<div class="flow-step"><strong>메시지 브로커</strong><span>JVM</span></div>
+<div class="flow-step"><strong>데이터베이스</strong><span>별도 서비스</span></div>
+<div class="flow-step"><strong>웹 서버</strong><span>별도 서비스</span></div>
+</div>
+<div class="diagram-label">이후: Windows 서비스 3개</div>
+<div class="diagram-boxes">
+<div class="flow-step is-key"><strong>통합 백엔드</strong><span>JVM 1개 안에 수신·처리·관리 API 모듈과 메모리 메시지 버스</span></div>
+<div class="flow-step"><strong>데이터베이스</strong><span>별도 서비스</span></div>
+<div class="flow-step"><strong>웹 서버</strong><span>별도 서비스</span></div>
+</div>
+
+<figcaption>JVM 네 개가 하나로 합쳐졌다. 데이터베이스와 웹 서버는 그대로다.</figcaption>
+</figure>
+<table>
+<thead><tr><th>항목</th><th>이전</th><th>이후</th></tr></thead>
+<tbody>
+<tr><td>Windows 서비스</td><td>6개</td><td>3개</td></tr>
+<tr><td>JVM</td><td>4개</td><td>1개</td></tr>
+<tr><td>최대 힙 합계</td><td>4.5GB</td><td>2GB</td></tr>
+<tr><td>최소 메모리</td><td>16GB</td><td>8GB</td></tr>
+<tr><td>CPU(16스레드 전체 대비), 장비 192대</td><td>8.2%</td><td>2.0%</td></tr>
+<tr><td>파형 도착 흔들림, 장비 192대</td><td>56.2ms</td><td>6.4ms</td></tr>
+<tr><td>기동 시간</td><td>24.5초</td><td>16.2초</td></tr>
+</tbody>
+</table>
+<p>이 글은 "모놀리스가 옳다"는 주장이 아니다. PC 한 대라는 조건에서 왜 합치는 편이 나았는지, 합치면서 무엇이 조용히 달라졌는지를 적은 기록이다.</p>
+<h2>쓰지 않는 이점에 내는 비용</h2>
+<p>서비스를 나누면 바쁜 부분만 늘릴 수 있고, 한쪽이 죽어도 다른 쪽은 산다. 그런데 설치 환경은 이랬다.</p>
+<ul>
+<li>일반 Windows PC <strong>한 대</strong>에 모두 설치한다.</li>
+<li>외부 인터넷이 없고 상주하는 엔지니어도 없다.</li>
+<li>동시에 접속하는 화면은 보통 1~3개다.</li>
+</ul>
+<p>늘릴 서버가 없으니 독립 확장도 없다. PC가 꺼지면 어차피 다 함께 꺼진다. 반면 비용은 꼬박꼬박 냈다. JVM마다 메모리를 따로 잡아 두었고, 바로 옆 프로세스에 신호를 넘기려고 직렬화해서 브로커에 넣었다가 다시 풀었다.</p>
+<p>메모리보다 더 큰 비용은 경계를 유지하는 일이었다. 통합 전에 서비스 사이의 약속을 하나씩 점검해 보니 조용히 어긋나 있던 곳이 나왔다. JSON은 모르는 필드를 말없이 버리니, 양쪽의 이름이 달라져도 컴파일도 테스트도 알려 주지 않는다. 서비스마다 따로 구현한 인증과 더는 쓰지 않는 메시지 스키마도 정리 대상이었다.</p>
+<p>돌아보면 나눈 선 자체는 괜찮았다. 문제는 그 선을 처음부터 <strong>프로세스로</strong> 그은 것이었다.</p>
+<h2>다시 쓰지 않고 옮기기</h2>
+<p>전면 재작성은 처음부터 제외했다. 오래된 코드에는 한 번씩 틀려 보고 고친 지식이 들어 있다. 장비 시계를 다루는 방법이나 외부 프로토콜의 바이트 순서 같은 것들이다. 다시 쓰면 같은 버그를 다시 만날 가능성이 높다.</p>
+<p>그래서 언제든 멈출 수 있는 작은 단계로 나눴다.</p>
+<ol>
+<li>설정만 바꿔 메모리를 줄인다.</li>
+<li>브로커를 별도 서비스에서 백엔드 안으로 옮긴다.</li>
+<li>세 백엔드를 한 JVM에서 띄운다.</li>
+<li>HTTP 호출을 메서드 호출로 바꾼다.</li>
+<li>브로커를 메모리 안의 메시지 버스로 바꾼다.</li>
+<li>모듈 경계를 빌드가 검사하게 한다.</li>
+</ol>
+<p>사실 3단계를 마쳤을 때의 설계 문서에는 "완전히 합치지는 않는다"고 적혀 있었다. 나중에 다시 나눌 여지를 남기자는 이유였다. 하지만 인증 중복과 내부 HTTP가 그대로 남아 있었고, 다시 나눌 여지는 프로세스가 아니라 <strong>인터페이스</strong>로도 남길 수 있었다. 그래서 판단을 바꿨다.</p>
+<h2>먼저 약속을 얼린다</h2>
+<p>코드를 바꾸기 전에 한 일은 "바꿔도 같다"를 증명할 테스트였다. 큐 41개와 내부 HTTP 호출 55쌍의 입출력을 그대로 기록해 두고, 달라지면 실패하게 했다.</p>
+<p>테스트가 정말 잡아내는지도 확인했다. 일부러 코드를 틀리게 고쳐 보고 실패하는지 본 것이다. 항상 통과하는 테스트는 마음만 편하게 할 뿐이다.</p>
+<p>HTTP를 메서드 호출로 바꾸는 일은 생각보다 쉬웠다. 서비스들이 이미 서로를 인터페이스로 부르고 있어서, 호출하는 쪽은 두고 HTTP로 구현한 부분만 갈아 끼웠다. 이 변경 하나로 약 4,300줄이 사라졌다.</p>
+<h2>브로커가 말없이 해 주던 일</h2>
+<p>가장 어려운 구간은 브로커를 없애는 일이었다. 메모리 큐로 바꾸면 되는 것 아닌가 싶지만, 브로커는 여러 약속을 대신 지켜 주고 있었다. 그 약속을 하나씩 직접 정해야 했다.</p>
+<p><strong>큐가 가득 차면 어떻게 할까?</strong> 기다리지 않고 버리기로 했다. 메시지를 넣는 스레드가 장비의 신호를 받는 스레드이기 때문이다. 여기서 기다리면 수신 자체가 밀린다.</p>
+<p><strong>잃어도 되는 것은 무엇일까?</strong> 1초마다 새로 오는 측정값은 하나쯤 잃어도 된다. 한 번만 오는 상태 변경이나 경고는 다르다. 메시지마다 등급을 <strong>반드시</strong> 적게 하고 기본값은 두지 않았다. 고르지 않으면 보낼 수 없다.</p>
+<p><strong>오래된 메시지는?</strong> 브로커는 5분이 지난 메시지를 버렸다. 새 버스는 큐 크기로 제한한다. 처리 속도가 유지되는 동안에는 "큐 크기 ÷ 처리 속도"가 가장 오래 기다리는 시간이 된다. 소비자가 멈추면 이 계산은 성립하지 않으므로 멈춤은 따로 감시해야 한다.</p>
+<p><strong>보낸 뒤에 객체를 고치면?</strong> 직렬화가 없으니 받는 쪽도 같은 객체를 본다. 보낸 뒤 값을 바꾸면 읽고 있던 값이 달라진다. 그래서 보낼 때마다 새 객체를 만드는지 전부 확인하고 테스트로 고정했다.</p>
+<p>한 번에 바꾸지도 않았다. 메시지 종류마다 예전 길과 새 길을 고를 수 있게 하고, 양이 적은 것부터 옮겼다. 파형은 마지막이었다.</p>
+<h2>합친 뒤에 조용히 달라진 것들</h2>
+<p>컴파일도 되고 테스트도 통과하는데 동작이 달라지는 곳이 진짜 위험했다.</p>
+<ul>
+<li><strong>지연 로딩이 터졌다.</strong> HTTP 요청에만 붙는 보호 장치가 메서드 호출에는 없었다. <a href="osiv-is-not-a-transaction.html">따로 글로 정리했다</a>.</li>
+<li><strong>스레드 풀이 뒤바뀌었다.</strong> Spring은 조건에 맞는 실행기 빈이 하나뿐이면 WebSocket 처리에 그것을 쓴다. 합치고 나니 외부 조회용 작은 풀이 "그 하나"가 되어 실시간 전송을 맡고 있었다.</li>
+<li><strong>남의 예외를 처리했다.</strong> 한 모듈의 전역 예외 처리기가 다른 모듈의 예외까지 받아 응답 모양을 바꿀 수 있었다.</li>
+<li><strong>포트가 더는 경계가 아니었다.</strong> 포트는 두 개 그대로였지만 한 서버의 문 두 개가 됐다. 어느 쪽으로 와도 모든 경로에 닿으니 권한은 경로로 판단해야 한다.</li>
+<li><strong>설정 파일이 겹쳤다.</strong> 같은 이름의 설정 파일이 셋이면 무엇이 읽힐지는 클래스패스 순서가 정한다.</li>
+</ul>
+<p>공통점이 있다. 전부 프레임워크가 "알아서" 해 주던 것들이다. 합칠 때는 우리 코드보다 자동 설정을 먼저 의심하는 편이 빨랐다.</p>
+<h2>같은 PC에서 나란히 재기</h2>
+<p>예전 버전, 통합 직후, 이후 개선까지 마친 버전을 같은 PC에서 번갈아 띄우고 장비 시뮬레이터로 부하를 줬다.</p>
+<p><img src="../../images/blog/monolith-memory.png" alt="장비 수에 따른 메모리 사용량. 장비 32대에서 이전 2,032MB, 현재 1,398MB" loading="lazy" width="1280" height="736"></p>
+<p>장비 32대에서 메모리는 2,032MB에서 1,398MB로 약 31% 줄었다. 예전에는 브로커 혼자 592MB를 쓰고 있었다. 장비가 늘면 절감 폭은 작아진다. 고정비가 빠진 것이지 신호를 처리하는 비용은 그대로이기 때문이다.</p>
+<p><img src="../../images/blog/monolith-cpu.png" alt="장비 수에 따른 CPU 사용률. 장비 192대에서 이전 8.2퍼센트, 현재 2.0퍼센트" loading="lazy" width="1280" height="736"></p>
+<p><img src="../../images/blog/monolith-jitter.png" alt="장비 수에 따른 파형 도착 흔들림. 장비 192대에서 이전 56.2ms, 현재 6.4ms" loading="lazy" width="1280" height="736"></p>
+<p>화면에서 가장 중요한 것은 마지막 그래프다. 흔들림은 예정 시각보다 늦게 도착한 정도의 p95와 p50 차이다. 파형은 1초마다 고르게 도착해야 매끄럽게 흐른다. 예전에는 장비가 늘수록 도착 시각이 들쭉날쭉해졌는데 지금은 192대까지 평평하다.</p>
+<p>다만 이 개선이 전부 통합 덕은 아니다. 통합만으로는 56.2ms가 26.7ms가 됐다. 나머지는 한 프로세스가 되면서 병목이 보이기 시작해 이어서 고친 결과다. 장비별로 처리 순서를 나누고, DB 저장을 별도 스레드로 떼고, <a href="websocket-double-compression.html">두 번 하던 압축</a>을 걷어냈다.</p>
+<h2>잃은 것</h2>
+<ul>
+<li><strong>장애 격리가 약해졌다.</strong> 한 모듈의 메모리 부족이 전체를 멈춘다. 자동 재시작으로 대응하지만 예전과 같지는 않다.</li>
+<li><strong>바로 여러 대로 늘릴 수 없다.</strong> 필요해지면 버스 인터페이스 뒤에 브로커를 다시 붙여야 한다. 조건과 비용은 문서로 남겨 두었다.</li>
+<li><strong>모듈을 혼자 띄울 수 없다.</strong></li>
+<li><strong>되돌리기가 무거워졌다.</strong> 설정을 바꾸는 대신 이전 릴리스를 다시 설치해야 한다.</li>
+</ul>
+<p>측정에도 한계가 있다. 장비 128대와 192대는 한 번씩만 쟀고, 시계열 DB는 원격 서버에 두었다. 백엔드는 개발 PC 한 대에서 돌렸고, 장비마다 구독하는 화면은 하나뿐이었다. 여러 화면이 같은 장비를 겹쳐 보는 상황은 아직 재지 못했다.</p>
+<h2>다시 한다면</h2>
+<p>경계는 여전히 중요하다. 다만 경계를 지키는 데 꼭 네트워크가 필요하지는 않았다. 지금은 모듈끼리 정해진 인터페이스로만 부르는지 빌드가 검사하고, 어기면 실패한다.</p>
+<p>새 시스템을 시작한다면 먼저 이렇게 물을 것이다. <strong>이것을 나눠서 얻는 이점을 실제 설치 환경에서 쓰게 될까?</strong> 답이 "언젠가"라면 인터페이스까지만 나눠 두고 기다리는 편이 낫다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://martinfowler.com/bliki/MonolithFirst.html">Martin Fowler: MonolithFirst</a></li>
+<li><a href="https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity">Shopify: 모놀리스를 모듈로 나누기</a></li>
+<li><a href="https://docs.spring.io/spring-modulith/reference/fundamentals.html">Spring Modulith 문서</a></li>
+<li><a href="https://www.archunit.org/userguide/html/000_Index.html">ArchUnit 사용자 가이드</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>
