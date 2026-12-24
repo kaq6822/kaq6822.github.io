@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>로그 한 줄이 요청 스레드를 멈출 때 | 강범준 기술 블로그</title>
+    <meta name="description" content="Logback과 Log4j2의 파일 출력은 기본이 동기다. 디스크가 2초 멈추면 요청 스레드에 어떤 일이 생기는지 모형으로 재현하고, 비동기 설정에서 고르게 되는 것을 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/logging-blocks-request-threads.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/logging-blocks-request-threads.html">
+    <meta property="og:title" content="로그 한 줄이 요청 스레드를 멈출 때">
+    <meta property="og:description" content="Logback과 Log4j2의 파일 출력은 기본이 동기다. 디스크가 2초 멈추면 요청 스레드에 어떤 일이 생기는지 모형으로 재현하고, 비동기 설정에서 고르게 되는 것을 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-07-16">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="로그 한 줄이 요청 스레드를 멈출 때">
+    <meta name="twitter:description" content="Logback과 Log4j2의 파일 출력은 기본이 동기다. 디스크가 2초 멈추면 요청 스레드에 어떤 일이 생기는지 모형으로 재현하고, 비동기 설정에서 고르게 되는 것을 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">디버깅</p>
+                <h1 class="post-title">로그 한 줄이 요청 스레드를 멈출 때</h1>
+                <p class="post-meta"><time datetime="2026-07-16">2026-07-16</time></p>
+            </header>
+            <div class="post-content">
+<p>나는 로그가 당연히 비동기로 써지는 줄 알았다. <code>log.info()</code>는 메시지를 어딘가에 넘기고 바로 돌아오고, 파일에 쓰는 일은 뒤에서 누군가 해 준다고 말이다.</p>
+<p>아니었다. Logback도 Log4j2도 기본 파일 출력은 <strong>동기</strong>다. <code>log.info()</code>를 부른 스레드가 직접 파일에 쓴다. 평소에는 너무 빨라서 티가 나지 않는다. 디스크가 바빠지는 순간, 로그와 아무 상관 없어 보이는 API가 함께 멈춘다.</p>
+<h2>한 줄을 쓰는 동안 벌어지는 일</h2>
+<p>Logback의 파일 appender는 대략 이런 순서로 움직인다.</p>
+<ol>
+<li>로그를 부른 스레드가 메시지를 문자열로 만든다.</li>
+<li>락을 잡는다. 여러 스레드의 줄이 섞이지 않게 하기 위해서다.</li>
+<li>파일에 쓰고 바로 내보낸다(<code>immediateFlush</code>의 기본값이 <code>true</code>다).</li>
+<li>락을 놓는다.</li>
+</ol>
+<p>3번이 느려지면 락을 쥔 스레드만 느려지는 것이 아니다. 로그를 남기려는 <strong>모든 스레드가 2번에서 줄을 선다.</strong> 요청을 처리하는 스레드라면 거의 다 로그를 남기니 서버 전체가 멈춘 것처럼 보인다.</p>
+<p>Spring Boot도 파일 출력을 켜면 동기 appender를 만든다. 따로 설정하지 않았다면 여러분의 서비스도 여기에 해당할 가능성이 높다.</p>
+<h2>디스크를 2초 멈춰 보기</h2>
+<p>실제로 얼마나 기다리게 되는지 보고 싶어서 작은 Java 프로그램을 만들었다. Logback을 그대로 돌린 것은 아니고, "락 안에서 쓰기"와 "크기 256인 큐"라는 구조만 흉내 낸 모형이다. 스레드 20개가 약 10ms마다 로그를 남기고, 도중에 디스크를 2초 멈춘다.</p>
+<table>
+<thead><tr><th>방식</th><th>가장 오래 기다린 시간</th><th>1초 넘게 기다린 스레드</th><th>버린 로그</th></tr></thead>
+<tbody>
+<tr><td>동기</td><td>2,010ms</td><td>20개</td><td>0</td></tr>
+<tr><td>비동기, 큐가 차면 대기</td><td>1,827ms</td><td>20개</td><td>0</td></tr>
+<tr><td>비동기, 큐가 차면 버림</td><td>1ms</td><td>0개</td><td>2,799개</td></tr>
+</tbody>
+</table>
+<p>첫 줄은 예상대로다. 스무 개 스레드가 전부 2초를 기다렸다.</p>
+<p>놀라운 것은 둘째 줄이다. <strong>비동기로 바꿨는데도 거의 똑같이 멈췄다.</strong> 초당 약 2,000줄이 쌓이는데 큐는 256칸이다. 0.1초 남짓이면 가득 차고, 그다음부터는 동기와 다를 것이 없다.</p>
+<figure class="diagram">
+<div class="diagram-label">동기</div>
+<div class="flow">
+<div class="flow-step"><strong>요청 스레드</strong><span>로그를 남기려는 스레드 20개</span></div>
+<div class="flow-step is-key"><strong>락</strong><span>한 번에 하나만 통과</span></div>
+<div class="flow-step"><strong>디스크</strong><span>2초 멈추면 줄 전체가 기다림</span></div>
+</div>
+<div class="diagram-label">비동기</div>
+<div class="flow">
+<div class="flow-step"><strong>요청 스레드</strong><span>큐에 넣고 바로 돌아감</span></div>
+<div class="flow-step is-key"><strong>큐 256칸</strong><span>가득 차면 기다리거나 버림</span></div>
+<div class="flow-step"><strong>기록 스레드</strong><span>하나씩 꺼내서 씀</span></div>
+<div class="flow-step"><strong>디스크</strong><span>2초 멈추면 큐가 차오름</span></div>
+</div>
+
+<figcaption>비동기로 바꾸면 막히는 곳이 락에서 큐로 옮겨 간다. 큐가 차기 전까지만 시간을 번다.</figcaption>
+</figure>
+<p>셋째 줄은 멈추지 않은 대신 로그 2,799개를 잃었다. 하필 문제가 생긴 순간의 로그다.</p>
+<h2>비동기는 공짜가 아니라 선택이다</h2>
+<p>큐는 잠깐 몰리는 것을 받아 줄 뿐, 디스크를 빠르게 만들지 않는다. 디스크가 따라오지 못하는 시간이 길어지면 결국 <strong>기다리거나 버리거나</strong> 둘 중 하나를 골라야 한다.</p>
+<p>Logback의 <code>AsyncAppender</code>는 기본값에서 이미 둘을 섞어 놓았다.</p>
+<table>
+<thead><tr><th>설정</th><th>큐가 찰 때</th></tr></thead>
+<tbody>
+<tr><td>기본값</td><td class="cell-long">남은 자리가 20% 아래로 떨어지면 INFO 이하를 버린다. 그래도 가득 차면 WARN 이상을 남기려는 스레드가 기다린다</td></tr>
+<tr><td class="cell-long"><code>discardingThreshold=0</code></td><td class="cell-long">버리지 않는다. 가득 차면 모두 기다린다</td></tr>
+<tr><td><code>neverBlock=true</code></td><td class="cell-long">기다리지 않는다. 가득 차면 ERROR도 버린다</td></tr>
+</tbody>
+</table>
+<p>기본 큐 크기는 256이다. 비동기로 바꾸고 안심했는데 어느 날 INFO 로그가 군데군데 비어 있다면 첫 줄이 이유일 수 있다.</p>
+<p>Log4j2에는 큐를 쓰는 <code>AsyncAppender</code>와 더 빠른 구조(Disruptor)를 쓰는 <code>AsyncLogger</code>가 있다. 둘 다 기본 정책은 가득 차면 기다리는 것이다. 버퍼가 커서 더 오래 버티지만 선택지는 같다.</p>
+<h2>설정 예시</h2>
+<p>요청 처리가 로그보다 중요하고, 몰리는 시간이 짧은 서비스를 가정한 설정이다.</p>
+<pre><code>&lt;appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender"&gt;
+  &lt;!-- 파일 이름, 보관 정책, 패턴 --&gt;
+&lt;/appender&gt;
+
+&lt;appender name="ASYNC" class="ch.qos.logback.classic.AsyncAppender"&gt;
+  &lt;queueSize&gt;8192&lt;/queueSize&gt;
+  &lt;discardingThreshold&gt;0&lt;/discardingThreshold&gt;
+  &lt;neverBlock&gt;true&lt;/neverBlock&gt;
+  &lt;appender-ref ref="FILE"/&gt;
+&lt;/appender&gt;
+
+&lt;root level="INFO"&gt;
+  &lt;appender-ref ref="ASYNC"/&gt;
+&lt;/root&gt;</code></pre>
+<p>큐 크기는 감으로 정하지 말고 계산해 보자. 초당 2,000줄을 남기는 서비스가 디스크 멈춤 3초를 버티려면 6,000칸이 넘어야 한다. 큐에 있는 로그는 메모리에 있으니 한 줄이 1KB라면 8,192칸은 약 8MB다.</p>
+<p>비동기로 바꾸면 함께 챙겨야 할 것도 있다.</p>
+<ul>
+<li><strong>종료할 때 큐 비우기.</strong> 프로세스가 끝날 때 남은 로그를 기다리는 시간은 기본 1초다. 강제 종료나 크래시라면 큐에 남은 것은 사라진다.</li>
+<li><strong>호출 위치 정보.</strong> 클래스와 줄 번호는 비싸서 기본으로 꺼져 있다. 패턴에 <code>%L</code>을 썼다면 값이 비어 보일 수 있다.</li>
+<li><strong>감사 로그는 분리하기.</strong> 잃으면 안 되는 기록은 버릴 수 있는 큐에 넣지 않는다.</li>
+</ul>
+<h2>설정보다 먼저 볼 것</h2>
+<p>스레드가 정말 로그 때문에 멈췄는지는 스레드 덤프로 확인할 수 있다. 여러 스레드가 appender의 락을 기다리고 있고, 그중 하나가 파일 쓰기에 머물러 있으면 거의 확실하다.</p>
+<p>그다음에는 디스크가 왜 바빴는지를 봐야 한다. 로그는 원인이 아니라 피해자일 때가 많다. 같은 디스크를 쓰는 다른 프로그램의 쓰기가 폭발하면 로그 한 줄이 기다리게 된다. 비동기로 바꾸면 증상은 줄지만 디스크는 여전히 바쁘다.</p>
+<ul>
+<li>로그 자체가 너무 많지 않은가? 반복문 안의 INFO는 없는가?</li>
+<li>로그와 DB가 같은 디스크를 쓰지 않는가?</li>
+<li>디스크 쓰기량과 대기 시간을 모니터링하고 있는가?</li>
+</ul>
+<p>아쉬운 점은 실제 서비스의 스레드 덤프로 이 장면을 보여 주지 못한 것이다. 위 숫자는 모형에서 나온 값이니, 여러분의 서비스에서는 디스크 지연을 일부러 넣어 직접 재 보는 편이 정확하다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://logback.qos.ch/manual/appenders.html">Logback 매뉴얼: Appenders</a></li>
+<li><a href="https://github.com/qos-ch/logback/blob/master/logback-core/src/main/java/ch/qos/logback/core/AsyncAppenderBase.java">Logback 소스: AsyncAppenderBase</a></li>
+<li><a href="https://logging.apache.org/log4j/2.x/manual/async.html">Log4j2 매뉴얼: 비동기 로거</a></li>
+<li><a href="https://docs.spring.io/spring-boot/reference/features/logging.html">Spring Boot 문서: Logging</a></li>
+<li><a href="https://github.com/kaq6822/kaq6822.github.io/blob/main/_research/blog-notes/scripts/LogStall.java">모형 코드</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

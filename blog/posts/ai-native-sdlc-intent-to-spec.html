@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>코딩은 빨라졌는데 왜 출시는 그대로일까: AI 시대의 개발 프로세스 | 강범준 기술 블로그</title>
+    <meta name="description" content="AWS의 AI-DLC와 Anthropic의 AI-native SDLC를 비교하고, 의도와 명세를 파일로 이어 가는 방식과 훅으로 규칙을 강제하는 방법을 작은 팀이 시작할 수 있는 크기로 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/ai-native-sdlc-intent-to-spec.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/ai-native-sdlc-intent-to-spec.html">
+    <meta property="og:title" content="코딩은 빨라졌는데 왜 출시는 그대로일까: AI 시대의 개발 프로세스">
+    <meta property="og:description" content="AWS의 AI-DLC와 Anthropic의 AI-native SDLC를 비교하고, 의도와 명세를 파일로 이어 가는 방식과 훅으로 규칙을 강제하는 방법을 작은 팀이 시작할 수 있는 크기로 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-10-24">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="코딩은 빨라졌는데 왜 출시는 그대로일까: AI 시대의 개발 프로세스">
+    <meta name="twitter:description" content="AWS의 AI-DLC와 Anthropic의 AI-native SDLC를 비교하고, 의도와 명세를 파일로 이어 가는 방식과 훅으로 규칙을 강제하는 방법을 작은 팀이 시작할 수 있는 크기로 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">AI 개발</p>
+                <h1 class="post-title">코딩은 빨라졌는데 왜 출시는 그대로일까: AI 시대의 개발 프로세스</h1>
+                <p class="post-meta"><time datetime="2026-10-24">2026-10-24</time></p>
+            </header>
+            <div class="post-content">
+<p>AI 에이전트에게 기능 하나를 맡기면 몇십 분 만에 코드가 나온다. 그런데 그 기능이 사용자에게 닿기까지 걸리는 시간은 별로 줄지 않는다. 요구사항을 확인하느라 하루, 리뷰를 기다리느라 이틀, 배포 승인에 또 하루가 간다.</p>
+<p>코딩이 느렸을 때는 이 시간이 눈에 띄지 않았다. 코딩이 빨라지니 나머지가 드러났다. AI-DLC를 읽어 보라는 추천을 받았고, AI-native SDLC를 다룬 영상도 봤다. 이름은 비슷하지만 출처가 다른 두 가지다. 그래도 가리키는 방향은 같다.</p>
+<h2>이름이 비슷한 두 가지</h2>
+<table>
+<thead><tr><th></th><th>AI-DLC</th><th>AI-native SDLC</th></tr></thead>
+<tbody>
+<tr><td>만든 곳</td><td>AWS</td><td>Anthropic</td></tr>
+<tr><td>공개</td><td>2025년 7월</td><td>2026년 8월</td></tr>
+<tr><td>중심 생각</td><td class="cell-long">AI가 계획하고 묻고, 사람이 확인한다</td><td class="cell-long">단계마다 파일을 남기고 다음 단계가 읽는다</td></tr>
+<tr><td>특징적인 용어</td><td class="cell-long">Mob Elaboration, bolt</td><td class="cell-long">intent.md, spec.md, hooks</td></tr>
+</tbody>
+</table>
+<p><strong>AI-DLC</strong>는 일하는 순서를 뒤집는다. 사람이 일을 쪼개 AI에게 시키는 대신, AI가 계획을 세우고 모르는 것을 질문하면 사람이 답하고 승인한다. 요구사항을 다듬는 단계에서는 팀이 한자리에 모여 AI의 질문을 함께 검토한다. 이것을 Mob Elaboration이라고 부른다. 2주짜리 스프린트 대신 몇 시간에서 며칠 단위의 bolt로 움직인다.</p>
+<p>처음 발표된 글은 시작(Inception), 구현(Construction), 운영(Operations)의 세 단계였다. 지금 공개된 도구는 다섯 단계로 나뉘어 있으니 오래된 소개 글을 볼 때는 버전을 확인하는 것이 좋다.</p>
+<p><strong>AI-native SDLC</strong>는 파일에 집중한다. 계획, 설계, 구현, 테스트, 배포, 유지보수의 여섯 단계가 각각 산출물을 남기고 다음 단계의 입력이 된다.</p>
+<h2>핵심은 대화가 아니라 파일</h2>
+<p>AI와 대화하며 개발하면 중요한 결정이 채팅창에 남는다. 새 대화를 열면 사라지고, 동료는 볼 수 없고, 석 달 뒤의 나도 찾지 못한다.</p>
+<p>두 방식은 결정을 저장소의 파일로 옮긴다.</p>
+<figure class="diagram">
+<div class="flow">
+<div class="flow-step is-key"><strong>intent.md</strong><span>무엇을, 왜</span></div>
+<div class="flow-step"><strong>spec.md</strong><span>어떻게 동작</span></div>
+<div class="flow-step"><strong>plan.md</strong><span>어떤 순서로</span></div>
+<div class="flow-step"><strong>코드와 테스트</strong><span>구현과 확인</span></div>
+<div class="flow-step"><strong>PR</strong><span>사람의 리뷰</span></div>
+</div>
+
+<figcaption>앞 단계의 파일이 다음 단계의 입력이 된다.</figcaption>
+</figure>
+<p><code>intent.md</code>는 짧다. 예를 들면 이런 식이다.</p>
+<pre><code># 의도: 주문 이력 내려받기
+
+## 왜
+운영팀이 주간 회의 자료를 만들 때 화면을 한 장씩 캡처하고 있다.
+
+## 무엇을
+선택한 기간의 주문 이력을 CSV로 내려받는다.
+
+## 하지 않을 것
+- 그래프와 통계는 넣지 않는다.
+- 예약 발송은 이번 범위가 아니다.
+
+## 지켜야 할 것
+- 고객 이름은 파일에 넣지 않는다.
+- 한 달 치를 10초 안에 받을 수 있어야 한다.</code></pre>
+<p>이 파일을 혼자 쓰지 않아도 된다. "이 기능을 만들려고 해. 구현하기 전에 모호한 점을 하나씩 물어봐"라고 하면 에이전트가 인터뷰를 해 준다. 내가 답하면서 "아, 이건 안 정했네"를 발견하는 것이 진짜 소득이다.</p>
+<p>개인적으로 가장 쓸모 있다고 보는 칸은 "하지 않을 것"이다. 에이전트는 친절해서 부탁하지 않은 일까지 해 준다. <a href="ai-agent-team-vs-solo-experiment.html">같은 리팩터링을 여러 번 시켜 본 실험</a>에서도 범위를 정해 주지 않으면 결과물의 크기가 실행마다 달라졌다.</p>
+<h2>부탁할 것과 강제할 것</h2>
+<p>규칙을 문서에 적어 두면 에이전트는 대체로 따른다. 하지만 "대체로"로는 부족한 규칙이 있다. 운영 설정 파일을 고치지 말 것, 승인 없이 배포하지 말 것 같은 것들이다.</p>
+<p>이런 규칙은 훅(hook)으로 옮긴다. 훅은 에이전트가 도구를 쓰기 전이나 후에 정해진 스크립트를 실행하는 장치다. 모델의 판단과 무관하게 매번 똑같이 동작한다.</p>
+<table>
+<thead><tr><th>종류</th><th>예</th><th>두는 곳</th></tr></thead>
+<tbody>
+<tr><td>알려 주면 되는 것</td><td>이름 짓는 방식, 폴더 구조</td><td>CLAUDE.md 같은 안내 문서</td></tr>
+<tr><td>반복하는 절차</td><td>릴리스 노트 쓰는 순서</td><td>스킬</td></tr>
+<tr><td>어기면 안 되는 것</td><td>보호 경로 수정, 배포</td><td>훅, CI, 저장소 권한</td></tr>
+</tbody>
+</table>
+<p>훅 하나로 다 막았다고 생각하면 위험하다. 셸 명령을 막는 훅은 다른 도구로 실행하는 배포까지 막지 못한다. 정말 중요한 것은 CI와 권한에서 한 번 더 막아야 한다.</p>
+<h2>작은 팀이라면 이만큼만</h2>
+<p>두 방법론을 통째로 들여오면 작은 팀은 문서에 깔린다. 나라면 이 순서로 시작한다.</p>
+<ol>
+<li>하루 넘게 걸릴 일에만 <code>intent.md</code>를 쓴다. 한 화면을 넘기지 않는다.</li>
+<li>구현 전에 에이전트에게 질문을 시킨다.</li>
+<li>완료 조건을 <strong>실행할 수 있는 확인</strong>으로 적는다. "잘 동작한다"보다 "이 테스트가 통과한다"가 낫다.</li>
+<li>어겨서는 안 되는 규칙 하나를 골라 훅이나 CI로 옮긴다.</li>
+<li>한 달 뒤, 쓰지 않는 문서를 지운다.</li>
+</ol>
+<p>효과는 코드 생성량으로 재면 안 된다. <strong>요청을 받은 날부터 사용자가 쓰기 시작한 날까지</strong> 며칠이 걸렸는지, 그중 기다린 시간이 얼마였는지를 봐야 한다. 병목이 리뷰라면 코드를 더 빨리 만들수록 줄만 길어진다.</p>
+<h2>걸러 들을 부분</h2>
+<p>AWS가 builder.aws.com에 올린 소개 글에는 속도가 5~20배 빨라진다는 표현이 나온다. 측정 방법과 데이터는 함께 제시되지 않았다. Anthropic의 자료에는 생산성 수치가 없다. 방법론으로서 참고할 가치는 있지만, 도입하면 몇 배 빨라진다는 근거로 쓰기는 어렵다.</p>
+<p>나도 이 과정을 처음부터 끝까지 팀에 적용해 전후를 비교해 본 것은 아니다. 지금은 파일로 의도를 남기는 부분만 떼어 쓰는 쪽이 부담 대비 이득이 크다고 본다. 요청부터 배포까지의 날짜를 기록해 두면 다음에는 숫자로 이야기할 수 있을 것이다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://aws.amazon.com/blogs/devops/ai-driven-development-life-cycle/">AWS: AI-Driven Development Life Cycle</a></li>
+<li><a href="https://github.com/awslabs/aidlc-workflows">awslabs/aidlc-workflows</a></li>
+<li><a href="https://claude.com/resources/articles/the-ai-native-sdlc-playbook">Anthropic: The AI-native SDLC playbook</a></li>
+<li><a href="https://www.youtube.com/watch?v=rGaSkBWjoHA">Tech Bridge: INTENT.MD와 AI-Native 개발 방식(영상)</a></li>
+<li><a href="https://builder.aws.com/content/30HonEOE2KzaYCYlyDRdbE25yxz/ai-driven-development-life-cycle-reimagining-software-engineering">AWS Builder Center: AI-DLC 소개</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

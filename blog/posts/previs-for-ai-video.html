@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 영상, 비싼 것은 모델이 아니라 다시 뽑는 횟수다 | 강범준 기술 블로그</title>
+    <meta name="description" content="영화의 프리비즈를 AI 영상에 적용해 재생성 횟수를 줄이는 방법을 정리했다. 빼기, 색으로 표시하기, 나누기라는 세 원칙과 참고 영상을 넣을 때 오히려 비싸지는 조건도 계산했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/previs-for-ai-video.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/previs-for-ai-video.html">
+    <meta property="og:title" content="AI 영상, 비싼 것은 모델이 아니라 다시 뽑는 횟수다">
+    <meta property="og:description" content="영화의 프리비즈를 AI 영상에 적용해 재생성 횟수를 줄이는 방법을 정리했다. 빼기, 색으로 표시하기, 나누기라는 세 원칙과 참고 영상을 넣을 때 오히려 비싸지는 조건도 계산했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-12-14">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="AI 영상, 비싼 것은 모델이 아니라 다시 뽑는 횟수다">
+    <meta name="twitter:description" content="영화의 프리비즈를 AI 영상에 적용해 재생성 횟수를 줄이는 방법을 정리했다. 빼기, 색으로 표시하기, 나누기라는 세 원칙과 참고 영상을 넣을 때 오히려 비싸지는 조건도 계산했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">AI 활용</p>
+                <h1 class="post-title">AI 영상, 비싼 것은 모델이 아니라 다시 뽑는 횟수다</h1>
+                <p class="post-meta"><time datetime="2026-12-14">2026-12-14</time></p>
+            </header>
+            <div class="post-content">
+<p>AI로 10초짜리 장면을 하나 만든다고 하자. 배우가 왼쪽에서 걸어와 의자에 앉고, 카메라가 천천히 다가간다. 글로 자세히 적었는데 첫 결과는 오른쪽에서 걸어온다. 다시 만들면 의자가 사라지고, 또 만들면 카메라가 멀어진다. 한 번에 드는 돈은 작아 보여도 서른 번이면 이야기가 다르다.</p>
+<p>내가 본 영상은 이 문제를 <strong>프리비즈</strong>로 풀자고 제안한다. 생성 버튼을 누르기 전에 움직임을 먼저 정해 두는 방법이다. 개발자에게는 꽤 익숙한 이야기로 들렸다. 비싼 작업을 돌리기 전에 싼 곳에서 먼저 틀려 보자는 것이다.</p>
+<h2>찍기 전에 미리 보는 영화</h2>
+<p>프리비즈(previs)는 previsualization의 줄임말이다. 영화에서 본 촬영 전에 카메라와 동선을 간단한 그림이나 3D로 확인하는 과정이다. 배우와 스태프가 모인 뒤에 "카메라가 저기 못 들어가네"를 알게 되면 너무 비싸기 때문이다.</p>
+<p>AI 영상에서도 같은 원리가 통한다. 많은 영상 생성 서비스가 글과 함께 <strong>참고 영상</strong>을 받는다. 회색 상자들이 움직이는 단순한 영상을 만들어 "이 움직임과 카메라를 따라 하고, 생김새는 이 사진을 써"라고 시킬 수 있다.</p>
+<h2>글로 움직임을 설명하기 어려운 이유</h2>
+<p>"천천히 다가간다"는 몇 초 동안 얼마나 다가가는 것일까? 글에는 빈칸이 많고 모델은 그 빈칸을 자기가 아는 흔한 것으로 채운다. 매번 다른 결과가 나오는 이유다.</p>
+<p>참고 영상은 빈칸을 줄인다. 1초에 어디 있고 3초에 어디 있는지가 이미 정해져 있다. 다만 영상 속 불필요한 정보까지 따라 할 수 있으니 무엇을 보여 줄지 잘 골라야 한다.</p>
+<h2>세 가지 원칙</h2>
+<p>영상에서 소개한 노하우는 짧게 세 단어로 줄일 수 있다.</p>
+<p><strong>빼기.</strong> 프리비즈의 인물은 정교할 필요가 없다. 오히려 단순한 덩어리가 낫다. 어설픈 손가락과 얼굴을 만들어 두면 모델이 그 어색함까지 따라 한다. 위치, 크기, 움직임만 남긴다.</p>
+<p><strong>색으로 표시하기.</strong> 인물과 물건마다 뚜렷이 다른 색을 준다. "보라색 덩어리는 주인공, 분홍 상자는 제품"처럼 짝을 지어 알려 주면 누구에게 어떤 사진을 입힐지 헷갈리지 않는다. 실제 배경에 있을 법한 색은 피한다. 하늘 장면에 파란 덩어리를 두면 배경으로 읽힐 수 있다.</p>
+<p><strong>나누기.</strong> 정보마다 담당을 하나씩만 둔다.</p>
+<table>
+<thead><tr><th>담당</th><th>맡는 정보</th></tr></thead>
+<tbody>
+<tr><td>프리비즈 영상</td><td>위치, 동선, 카메라, 타이밍</td></tr>
+<tr><td>참고 사진</td><td>얼굴, 옷, 제품, 장소의 생김새</td></tr>
+<tr><td>글</td><td>표정, 손동작, 재질, 분위기</td></tr>
+</tbody>
+</table>
+<p>세 번째가 가장 중요해 보인다. 영상에서는 왼쪽으로 가는데 글에는 오른쪽이라고 적혀 있으면 모델은 둘 중 하나를 고르거나 섞는다. 같은 설정을 두 파일에 적어 두었다가 서로 달라지는 버그와 똑같다.</p>
+<h2>어떻게 만들까</h2>
+<p>무료 3D 프로그램인 Blender로 상자를 움직이면 된다. 요즘은 AI 에이전트가 Blender용 파이썬 스크립트를 써 줄 수 있어서 3D를 몰라도 말로 시작할 수 있다. 화면 없이 명령으로 영상을 뽑는 것도 가능하다.</p>
+<pre><code>blender -b scene.blend -P setup_camera.py -o //render/previs_ -a</code></pre>
+<p>꼭 Blender일 필요는 없다. 휴대폰으로 직접 걸으며 찍은 영상도 움직임과 카메라를 보여 준다면 훌륭한 프리비즈다. 기존 영상을 마네킹처럼 바꿔 쓰는 방법도 소개된다. 이때 남의 영상을 그대로 가져와 구도와 안무를 베끼는 것은 다른 문제이니, 직접 찍은 것이나 사용 허락을 받은 것을 쓰자.</p>
+<h2>공짜는 아니다: 손익분기점 계산</h2>
+<p>영상 제목은 "AI 비용 반토막 내는 법"을 내세운다. 광고와 제휴 링크가 포함된 영상이고, 이 수치를 따로 검증한 자료는 찾지 못했다. 그래서 공개된 가격으로 직접 계산해 봤다.</p>
+<p>놓치기 쉬운 점이 있다. 일부 서비스는 <strong>넣은 참고 영상의 길이에도 요금을 매긴다.</strong> Wan 3.0의 720p 요금(싱가포르 리전, 초당 0.10달러)을 예로 들면 이렇다.</p>
+<table>
+<thead><tr><th>5초 결과물 하나</th><th>한 번 만드는 값</th><th>5달러로 가능한 횟수</th></tr></thead>
+<tbody>
+<tr><td>글과 사진만</td><td>0.50달러</td><td>10번</td></tr>
+<tr><td>5초 참고 영상 추가</td><td>1.00달러</td><td>5번</td></tr>
+<tr><td>10초 참고 영상 추가</td><td>1.50달러</td><td>3번</td></tr>
+</tbody>
+</table>
+<p>5초짜리 참고 영상을 붙이면 한 번의 값이 두 배다. 그러니 <strong>다시 만드는 횟수가 절반보다 적어져야</strong> 이득이다. 열 번 만들던 장면을 두 번에 끝낸다면 5달러가 2달러가 된다. 원래 두 번이면 되던 장면이라면 프리비즈를 만드는 시간까지 손해다.</p>
+<p>이 계산에서 바로 나오는 요령도 있다. 참고 영상은 필요한 구간만 잘라 넣는다. 가격은 2026년 12월에 확인한 것이고 자주 바뀌니 쓰기 전에 다시 봐야 한다.</p>
+<h2>언제 쓰면 좋을까</h2>
+<ul>
+<li><strong>잘 맞는 경우</strong>: 카메라가 움직인다, 인물이 둘 이상이다, 제품이 정해진 자리에 나와야 한다, 같은 형식의 영상을 매달 만든다.</li>
+<li><strong>굳이 필요 없는 경우</strong>: 분위기만 전하는 배경 영상, 우연히 나온 결과를 즐기는 작업, 한두 번에 만족스러운 장면.</li>
+</ul>
+<p>그리고 순서를 정한다. 프리비즈를 보고 움직임에 합의하기 전에는 생성하지 않는다. 결과가 틀렸을 때도 한 번에 하나만 고친다. 위치가 틀렸으면 프리비즈를, 얼굴이 틀렸으면 사진을, 표정이 틀렸으면 글을 고친다. 담당을 나눠 두었으니 어디를 고칠지도 분명하다. 개발에서 말하는 관심사의 분리가 여기서도 통한다.</p>
+<p>아쉬운 점은 직접 같은 장면을 두 방식으로 만들어 비교하지 못한 것이다. 해 본다면 화질보다 <strong>마음에 드는 결과가 나올 때까지의 횟수와 총비용</strong>을 기록할 것이다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://www.youtube.com/watch?v=lyNzEk8H9AM">반토막AI: 아스트라, 블렌더, 힉스필드 조합 소개 영상</a></li>
+<li><a href="https://www.alibabacloud.com/help/en/model-studio/wan3-0-video">Alibaba Cloud: Wan 3.0 영상 생성</a></li>
+<li><a href="https://docs.blender.org/manual/en/latest/advanced/command_line/render.html">Blender 매뉴얼: 명령줄 렌더링</a></li>
+<li><a href="https://arxiv.org/abs/2302.05543">ControlNet 논문: 이미지 생성에 구조 조건 넣기</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

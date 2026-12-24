@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI가 만든 화면에서 AI 냄새가 나는 이유 | 강범준 기술 블로그</title>
+    <meta name="description" content="AI가 만든 화면이 서로 닮는 이유를 살펴보고, 레퍼런스 고르기, 디자인 토큰 추출, 한글 문장 다듬기로 이어지는 방법을 이 블로그의 스타일을 예로 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/design-system-before-prompts.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/design-system-before-prompts.html">
+    <meta property="og:title" content="AI가 만든 화면에서 AI 냄새가 나는 이유">
+    <meta property="og:description" content="AI가 만든 화면이 서로 닮는 이유를 살펴보고, 레퍼런스 고르기, 디자인 토큰 추출, 한글 문장 다듬기로 이어지는 방법을 이 블로그의 스타일을 예로 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-10-09">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="AI가 만든 화면에서 AI 냄새가 나는 이유">
+    <meta name="twitter:description" content="AI가 만든 화면이 서로 닮는 이유를 살펴보고, 레퍼런스 고르기, 디자인 토큰 추출, 한글 문장 다듬기로 이어지는 방법을 이 블로그의 스타일을 예로 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">AI 개발</p>
+                <h1 class="post-title">AI가 만든 화면에서 AI 냄새가 나는 이유</h1>
+                <p class="post-meta"><time datetime="2026-10-09">2026-10-09</time></p>
+            </header>
+            <div class="post-content">
+<p>AI에게 "세련된 랜딩 페이지를 만들어 줘"라고 하면 꽤 그럴듯한 화면이 나온다. 그런데 어딘가에서 본 것 같다. 보라색 그라데이션, 둥근 카드 세 개, 카드마다 아이콘 하나. 다른 사람이 만든 화면도 비슷하다.</p>
+<p>개발자는 이런 화면을 보고 "뭔가 이상한데"까지는 느껴도 무엇을 고칠지 짚기가 어렵다. 그래서 디자이너처럼 작업하는 3단계를 소개한 영상을 보고 내용을 정리했다. 핵심은 프롬프트를 더 길게 쓰는 것보다 <strong>기준을 먼저 주는 것</strong>이었다.</p>
+<h2>왜 다 비슷하게 나올까</h2>
+<p>언어 모델은 가장 그럴듯한 다음을 고른다. 디자인에 대한 지시가 없으면 학습 데이터에서 가장 흔하고 무난한 선택으로 모인다. Anthropic은 이 현상을 설명하면서 Inter 글꼴과 흰 배경 위의 보라색 그라데이션을 예로 들었다.</p>
+<p>"보라색은 쓰지 마"라고 금지하면 될까? 같은 글에 따르면 하나를 막으면 모두가 다음으로 흔한 것으로 옮겨 간다. 피할 것보다 <strong>따를 것</strong>을 알려 줘야 한다.</p>
+<h2>1단계: 예쁜 곳이 아니라 비슷한 곳을 찾는다</h2>
+<p>레퍼런스를 찾을 때 흔한 실수는 멋진 사이트를 고르는 것이다. 수상작을 모아 둔 Awwwards에는 화려한 화면이 많지만, 회사 업무용 도구에 영화 예고편 같은 움직임을 넣으면 쓰기 불편하다.</p>
+<p>예쁜지보다 이런 것이 맞는지를 본다.</p>
+<ul>
+<li>방문하는 사람과 목적이 비슷한가?</li>
+<li>한 화면에 담는 정보의 양이 비슷한가?</li>
+<li>전하려는 분위기가 같은가?</li>
+</ul>
+<p>그리고 "이 사이트처럼"이라고 하지 말고 무엇을 가져올지 적는다. "A의 여백, B의 표 디자인, C의 글자 크기 차이"처럼 나누면 한 곳을 베끼는 일도 피할 수 있다.</p>
+<h2>2단계: 느낌을 숫자로 바꾼다</h2>
+<p>"차분하고 신뢰감 있게"는 사람마다 다르게 읽는다. <code>#1f47c7</code>은 누구에게나 같은 색이다. 이렇게 이름을 붙인 디자인 값을 디자인 토큰이라고 한다.</p>
+<p>영상에서는 Dembrandt라는 도구를 쓴다. 웹사이트를 실제로 열어 색, 글자, 간격 같은 값을 읽어 내는 오픈소스다.</p>
+<pre><code>npx dembrandt example.com --design-md</code></pre>
+<p>편리하지만 결과를 그대로 쓰면 안 된다. 화면에 나타난 값을 모아 <strong>추정</strong>한 것이라 왜 그 색을 썼는지, 어디에 쓰면 안 되는지는 나오지 않는다. 추출한 값을 AI에게 주고 규칙으로 정리하게 한 뒤, 사람이 고르고 지워야 한다.</p>
+<p>남의 사이트를 다룰 때 지켜야 할 선도 있다. 도구 문서는 본인이 소유하거나 분석 권한이 있는 사이트에 쓰라고 안내하고, 다른 회사의 브랜드를 재현하는 용도를 금한다. 도구가 오픈소스라고 해서 추출한 결과까지 마음대로 써도 되는 것은 아니다. 로고, 일러스트, 문구, 유료 글꼴은 가져오지 않는다.</p>
+<h2>토큰보다 중요한 것은 규칙</h2>
+<p>이 블로그를 예로 들어 보자. 스타일 파일 맨 위에 색 변수가 아홉 개 있다. 종이색 배경, 잉크색 글자, 구분선, 그리고 강조색 하나다.</p>
+<pre><code>--paper:  #f7f6f2;   /* 배경 */
+--ink:    #16181d;   /* 제목과 강조 */
+--ink-2:  #3d424c;   /* 본문 */
+--muted:  #6b707a;   /* 날짜, 보조 설명 */
+--line:   #dcd9d0;   /* 구분선 */
+--accent: #1f47c7;   /* 링크와 현재 위치 */</code></pre>
+<p>값만 주면 AI는 강조색을 여기저기 쓴다. 그래서 저장소의 안내 문서에 규칙을 함께 적어 두었다.</p>
+<ul>
+<li>강조색은 하나만 쓴다.</li>
+<li>색을 직접 적지 말고 변수를 쓴다.</li>
+<li>장식용 애니메이션과 기술 아이콘 나열은 넣지 않는다.</li>
+<li>한글에 고정폭 글꼴을 쓰지 않는다.</li>
+<li>한글은 어절 단위로 줄을 바꾸고, 320px 폭에서도 확인한다.</li>
+</ul>
+<p>"하지 않을 것"이 절반이다. 디자인의 일관성은 새로운 것을 더할 때보다 유혹을 거절할 때 지켜지는 것 같다. 이 규칙이 저장소에 있으니 에이전트가 새 페이지를 만들어도 같은 모양이 나온다.</p>
+<h2>3단계: 한글을 따로 다듬는다</h2>
+<p>의외로 AI 티가 가장 많이 나는 곳은 문장이다. 영어 랜딩 페이지를 옮긴 듯한 말이 대표적이다.</p>
+<table>
+<thead><tr><th>AI가 자주 쓰는 문장</th><th>고친 문장</th></tr></thead>
+<tbody>
+<tr><td>당신의 업무를 혁신하세요</td><td>보고서 정리를 10분 안에 끝내세요</td></tr>
+<tr><td>강력한 기능으로 생산성을 극대화</td><td>반복 입력을 한 번으로 줄입니다</td></tr>
+<tr><td>원활한 협업 경험을 제공합니다</td><td>댓글과 수정 내역을 한곳에서 봅니다</td></tr>
+</tbody>
+</table>
+<p>왼쪽은 어떤 서비스에 붙여도 말이 된다. 그래서 아무 말도 하지 않은 것과 같다. 다른 서비스 이름을 넣어도 어색하지 않은 문장이라면 다시 쓴다.</p>
+<p>영상에서는 화면은 그대로 두고 글만 뽑아 다른 모델에게 다듬게 한 뒤 다시 넣는다. 어떤 모델을 쓰느냐보다 디자인과 글을 <strong>따로</strong> 검토한다는 점이 유용하다. 한 번에 "예쁘고 자연스럽게"를 부탁하면 둘 다 어중간해지기 쉽다. 다듬은 글을 넣은 뒤에는 줄바꿈을 꼭 다시 봐야 한다. 글자 수가 달라지면 버튼과 제목이 먼저 깨진다.</p>
+<h2>점검표</h2>
+<ul>
+<li><a href="https://www.awwwards.com/">레퍼런스</a>마다 가져올 것을 한 가지씩 적었는가?</li>
+<li>색, 글자 크기, 간격에 이름이 있는가?</li>
+<li>하지 않을 것을 적었는가?</li>
+<li>빈 화면, 오류 화면, 긴 글이 들어간 화면도 만들어 봤는가?</li>
+<li>좁은 화면에서 한글 줄바꿈을 확인했는가?</li>
+<li>다른 서비스 이름을 넣으면 어색해질 만큼 문장이 구체적인가?</li>
+</ul>
+<p>아쉬운 점은 같은 요청을 기준이 있을 때와 없을 때로 나눠 비교해 보지 못한 것이다. 지금은 "규칙이 있으니 덜 흔들린다"는 관찰에 머물러 있다. 다음에 새 화면을 만들 때 두 결과를 나란히 두고 고친 횟수를 세어 보려고 한다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://www.youtube.com/watch?v=feqjgsQFJ5k">노디 AI: 클로드로 디자인할 때 프롬프트부터 넣지 마세요(영상)</a></li>
+<li><a href="https://claude.com/blog/improving-frontend-design-through-skills">Anthropic: 스킬로 프런트엔드 디자인 개선하기</a></li>
+<li><a href="https://github.com/dembrandt/dembrandt">Dembrandt 저장소와 사용 범위 안내</a></li>
+<li><a href="https://www.designtokens.org/TR/2025.10/format/">디자인 토큰 형식 2025.10(W3C 커뮤니티 그룹)</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>

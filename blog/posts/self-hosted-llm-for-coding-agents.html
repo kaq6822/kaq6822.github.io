@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>노는 사내 서버에 LLM을 올려 코딩 에이전트를 돌려 봤다 | 강범준 기술 블로그</title>
+    <meta name="description" content="토큰 비용을 아끼려고 유휴 서버에 LLM을 올려 서브 에이전트로 써 봤지만 결과는 기대 이하였다. 메모리 계산부터 에이전트가 유독 어려운 이유, 그래도 잘 맞는 일까지 정리했다.">
+    <link rel="canonical" href="https://kaq6822.github.io/blog/posts/self-hosted-llm-for-coding-agents.html">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://kaq6822.github.io/blog/posts/self-hosted-llm-for-coding-agents.html">
+    <meta property="og:title" content="노는 사내 서버에 LLM을 올려 코딩 에이전트를 돌려 봤다">
+    <meta property="og:description" content="토큰 비용을 아끼려고 유휴 서버에 LLM을 올려 서브 에이전트로 써 봤지만 결과는 기대 이하였다. 메모리 계산부터 에이전트가 유독 어려운 이유, 그래도 잘 맞는 일까지 정리했다.">
+    <meta property="og:image" content="https://kaq6822.github.io/images/profile.png">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="강범준 기술 블로그">
+    <meta property="article:published_time" content="2026-11-14">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="노는 사내 서버에 LLM을 올려 코딩 에이전트를 돌려 봤다">
+    <meta name="twitter:description" content="토큰 비용을 아끼려고 유휴 서버에 LLM을 올려 서브 에이전트로 써 봤지만 결과는 기대 이하였다. 메모리 계산부터 에이전트가 유독 어려운 이유, 그래도 잘 맞는 일까지 정리했다.">
+    <meta name="twitter:image" content="https://kaq6822.github.io/images/profile.png">
+
+    <meta name="theme-color" content="#f7f6f2">
+    <link rel="icon" href="../../images/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="../../images/icons/favicon-monogram.png" sizes="512x512" type="image/png">
+    <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" sizes="180x180">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+    <a href="#content" class="skip-link">본문으로 건너뛰기</a>
+
+    <header id="site-header" class="site-header--minimal">
+        <nav class="nav-container" aria-label="주 메뉴">
+            <a href="../../index.html#hero" class="logo" aria-label="홈으로">강범준</a>
+
+            <div class="nav-actions">
+                <a href="../index.html" class="nav-link">블로그</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="content">
+        <article class="post">
+            <header class="post-header">
+                <p class="post-label">AI 개발</p>
+                <h1 class="post-title">노는 사내 서버에 LLM을 올려 코딩 에이전트를 돌려 봤다</h1>
+                <p class="post-meta"><time datetime="2026-11-14">2026-11-14</time></p>
+            </header>
+            <div class="post-content">
+<p>AI 코딩 에이전트를 쓰다 보면 토큰 사용량이 신경 쓰인다. 마침 회사에 놀고 있는 서버가 있었다. 어려운 판단은 좋은 모델에게 맡기고, 파일 찾기나 단순 수정은 자체 서버의 LLM에게 시키면 비용을 아낄 수 있지 않을까?</p>
+<p>그래서 LLM을 설치하고 서브 에이전트로 연결해 봤다. 결과는 <strong>기대 이하</strong>였다. 이 글은 왜 그랬는지 뒤늦게 이해한 내용이다. 당시 측정값을 남겨 두지 않아서 속도나 성공률은 숫자로 적을 수 없다. 대신 시작하기 전에 계산해 볼 수 있는 것들을 정리했다.</p>
+<h2>첫 번째 벽: 모델은 들어가는데 대화가 안 들어간다</h2>
+<p>모델이 메모리에 들어가는지는 간단히 계산할 수 있다.</p>
+<pre><code>모델 크기(GB) ≈ 파라미터 수(10억) × 비트 수 ÷ 8</code></pre>
+<p>240억(24B) 파라미터 모델을 4비트로 줄이면 약 12GB다. 24GB짜리 그래픽카드에 넉넉히 들어갈 것 같다.</p>
+<p>빠진 것이 있다. 모델은 지금까지 읽은 내용을 KV 캐시라는 형태로 메모리에 들고 있다. 이 크기는 대화가 길어질수록 늘어난다. 24B급 코딩 모델인 Devstral Small 2의 공개된 설정값으로 계산하면 토큰 하나에 160KiB, <strong>12만 8천 토큰짜리 대화 하나에 약 20GiB</strong>가 필요하다. 모델보다 크다. 에이전트 네 개를 동시에 돌리면 대화 기록만 80GiB다.</p>
+<p>캐시를 줄여 저장하거나 구조가 다른 최신 모델을 쓰면 훨씬 작아진다. 그래도 순서는 같다. "모델이 들어가는가?" 다음에 반드시 <strong>"우리가 쓸 길이의 대화가 몇 개 들어가는가?"</strong> 를 물어야 한다.</p>
+<h2>두 번째 벽: 에이전트는 채팅보다 훨씬 많이 읽는다</h2>
+<p>채팅 창에서 시험할 때는 꽤 쓸 만해 보인다. 에이전트로 연결하면 달라진다.</p>
+<p>채팅은 짧은 질문에 긴 답을 받는다. 에이전트는 반대다. 시스템 지시와 도구 설명, 지금까지 읽은 파일을 매번 다시 보내고, 답으로는 "이 파일을 열어 줘" 한 줄을 받는다. 그래서 글을 써 내는 속도보다 <strong>긴 입력을 읽는 속도</strong>가 체감을 좌우한다.</p>
+<p>앞부분이 같으면 다시 계산하지 않는 기능(prefix caching)이 있지만 앞에서부터 똑같은 데까지만 적용된다. 프롬프트 맨 앞에 현재 시각을 넣으면 매번 처음부터 다시 읽는다. 사소해 보이는 한 줄이 큰 차이를 만든다.</p>
+<p>기본 설정도 함정이다. Ollama는 그래픽 메모리가 24GiB보다 작으면 문맥 길이를 4천 토큰으로 잡는다. 코딩 에이전트에는 최소 6만 4천을 권한다고 문서에 적혀 있다. 기본값 그대로 연결하면 앞서 나눈 대화와 읽은 파일이 오래된 것부터 빠져, 모델이 엉뚱한 일을 하는 것처럼 보일 수 있다.</p>
+<h2>세 번째 벽: 작은 실수가 곱해진다</h2>
+<p>에이전트는 한 번에 답하지 않고 여러 단계를 이어 간다. 한 단계의 성공률이 95%라면 스무 단계를 모두 성공할 확률은 약 36%다. 99%라면 약 82%다. 단계마다 4%포인트 차이가 마지막에는 두 배 넘게 벌어진다. 단계가 서로 독립이라고 가정한 단순한 계산이지만, 채팅에서는 비슷해 보이던 모델이 에이전트에서 크게 갈리는 이유를 잘 보여 준다.</p>
+<p>도구를 부르는 형식도 자주 문제가 된다. 서버가 출력 문법을 강제하면 형식 오류는 막을 수 있다. 그러나 형식이 맞는 것과 <strong>올바른 도구를 올바른 때에 부르는 것</strong>은 다르다.</p>
+<p>공개된 평가에서도 차이가 보인다. 독립 평가 기관 Artificial Analysis의 종합 지수에서 1위 모델은 58점, 가중치가 공개된 모델의 최고점은 32점이었다. 모델 제작사가 직접 낸 표에서는 간격이 훨씬 작으니, 누가 잰 점수인지도 확인해야 한다. 게다가 그 최고점의 공개 모델들은 노는 서버 한 대에 올릴 크기가 아니다.</p>
+<h2>비용은 정말 줄었을까</h2>
+<p>이미 있는 서버라 공짜처럼 보이기 쉽다. 하지만 서브 에이전트가 틀리면 좋은 모델이 그 결과를 읽고 다시 시킨다. 아끼려던 토큰을 여기서 쓴다. 사람이 확인하는 시간도 든다.</p>
+<blockquote><p>실제 비용 = 토큰값 + 서버 운영 + (실패율 × 다시 하는 비용)</p></blockquote>
+<p>한 개발자의 사용 기록을 분석한 논문에서는 GPU를 다른 용도와 나눠 쓰면 API보다 약 40% 저렴했지만, 전용으로 두면 캐시를 활용한 API보다 약 44% 비쌌다. 한 사람의 사례이니 숫자보다 구조를 보자. <strong>얼마나 쉬지 않고 쓰느냐</strong>가 결과를 뒤집는다.</p>
+<h2>그래도 잘 맞는 일이 있다</h2>
+<p>내 결론은 "코딩 생산성이 목적이라면 상위 모델을 쓰자"였다. 자체 LLM이 쓸모없다는 뜻은 아니다. 잘 맞는 일의 모양이 다르다.</p>
+<table>
+<thead><tr><th>잘 맞음</th><th>잘 맞지 않음</th></tr></thead>
+<tbody>
+<tr><td>짧은 입력, 정해진 출력</td><td>긴 문맥, 여러 단계의 판단</td></tr>
+<tr><td>맞고 틀림을 자동으로 확인 가능</td><td>사람이 읽어야 확인 가능</td></tr>
+<tr><td>밤새 몰아서 처리해도 됨</td><td>사람이 앞에서 기다림</td></tr>
+<tr><td>밖으로 내보낼 수 없는 데이터</td><td>공개 저장소의 코드</td></tr>
+</tbody>
+</table>
+<p>로그 분류, 문서 태그 달기, 요약 초안, 개인정보로 의심되는 부분 표시 같은 일이 왼쪽에 속한다. 서비스에 넣을 기능이라면 범용 모델을 그대로 쓰기보다 그 일에 맞게 고르고 학습시키는 쪽에 힘을 쓰는 편이 낫다.</p>
+<h2>임베딩에서도 같은 이야기</h2>
+<p>문서 검색에 쓰는 임베딩 모델도 비슷하다. 임베딩은 글을 숫자 목록으로 바꿔 뜻이 비슷한 글을 가까이 놓는다. "개"와 "강아지"가 가까운지는 학습한 데이터가 정한다.</p>
+<p>주변에서 "구글 임베딩은 온 세상을 다 넣어서 오히려 정확도가 떨어진다"는 말을 들었다. 확인해 보니 그대로는 맞지 않는다. 구글이 직접 발표한 범용 평가에서는 최신 임베딩의 점수가 좋았다. 다만 그 이전에 나온 법률 문서 평가에서는 당시 범용 1위였던 구글 모델이 7위에 그치고 법률에 맞춘 모델들이 앞섰다. 이 평가도 1위 모델을 만든 회사가 후원한 것이라 감안해서 봐야 한다.</p>
+<p>그러니 이렇게 고쳐 적어야겠다. <strong>범용 순위는 내 분야의 순위를 보장하지 않는다.</strong> 우리 문서와 실제 질문 50개로 직접 비교해 보는 것이 어떤 순위표보다 정확하다.</p>
+<h2>다시 한다면</h2>
+<ol>
+<li>실제로 시킬 작업 20개를 먼저 모은다.</li>
+<li>같은 작업을 API의 저렴한 모델로 돌려 본다. 거기서도 안 되면 자체 서버에서는 더 어렵다.</li>
+<li>성공률, 걸린 시간, 다시 시킨 횟수를 적는다.</li>
+<li>필요한 문맥 길이와 동시 실행 수로 메모리를 계산한다.</li>
+<li>그다음에 설치한다.</li>
+</ol>
+<p>이번에는 측정값을 남기지 않아 "기대 이하였다"는 결론만 남았다. 이 시도에서 가장 아쉬운 부분이다.</p>
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512">Devstral Small 2 모델 카드</a></li>
+<li><a href="https://github.com/ollama/ollama/blob/main/docs/context-length.mdx">Ollama 문서: 문맥 길이</a></li>
+<li><a href="https://github.com/vllm-project/vllm/blob/main/docs/features/automatic_prefix_caching.md">vLLM 문서: Prefix caching</a></li>
+<li><a href="https://artificialanalysis.ai/articles/artificial-analysis-intelligence-index-v5">Artificial Analysis Intelligence Index v5</a></li>
+<li><a href="https://arxiv.org/html/2607.13080v1">온프레미스와 API 코딩 에이전트 사용 비교 논문</a></li>
+<li><a href="https://arxiv.org/html/2510.19365v1">법률 임베딩 벤치마크 MLEB</a></li>
+</ul>
+            </div>
+
+            <p class="post-back"><a href="../index.html">← 목록으로 돌아가기</a></p>
+        </article>
+    </main>
+
+    <footer>
+        <ul class="footer-social" aria-label="소셜 링크">
+            <li><a href="https://github.com/kaq6822" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/beomjun6551" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="mailto:kaq6822@naver.com">이메일</a></li>
+        </ul>
+        <p class="footer-credit">© <span id="year">2026</span> 강범준</p>
+    </footer>
+
+    <script src="../../script.js"></script>
+</body>
+</html>
